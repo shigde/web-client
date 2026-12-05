@@ -23,13 +23,14 @@ import {RuntimeConfigService} from "../../../../providers/runtime-config.service
 import {HlsPlayerComponent} from '../../../../component/hls-player/hls-player.component';
 import {ReplayActionsComponent} from '../../../../component/replay-actions/replay-actions.component';
 import {ReplayStatusComponent} from '../../../../component/replay-status/replay-status.component';
+import {PlayerDiagnosticsDirective} from './player-diagnostics.directive';
 
 @Component({
   selector: 'app-stream',
   imports: [
     NgOptimizedImage, StreamCountdownComponent,
     AvatarComponent,
-    HlsPlayerComponent, ReplayActionsComponent, ReplayStatusComponent
+    HlsPlayerComponent, ReplayActionsComponent, ReplayStatusComponent, PlayerDiagnosticsDirective
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './stream.component.html',
