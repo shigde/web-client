@@ -35,13 +35,15 @@ export class PlayerDiagnosticsDirective implements AfterViewInit, OnDestroy {
 
   private sample(reason?: string): void {
     const watch = this.element.nativeElement;
-    const p = watch.player;
+    const p = watch;
     const now = performance.now();
     const video = p.video.out.stats.peek();
     const active = p.broadcast.out.active.peek();
     if (active !== this.lastBroadcast) {
       this.lastBroadcast = active;
       this.broadcastGeneration++;
+      this.previousFrames = undefined;
+      this.previousTime = undefined;
       reason ??= 'broadcast-changed';
     }
     const state = {
@@ -49,34 +51,50 @@ export class PlayerDiagnosticsDirective implements AfterViewInit, OnDestroy {
       videoStalled: p.video.out.stalled.peek(),
       audioStalled: p.audio.out.stalled.peek(),
       paused: watch.controls.paused.peek(),
-      muted: watch.controls.muted.peek(),
+      muted: watch.controls.audio.muted.peek(),
       visible: p.renderer.out.visible.peek(),
       tab: document.visibilityState,
       audioContext: p.audio.out.context.peek()?.state,
     };
     const stateKey = JSON.stringify(state);
     const elapsed = this.previousTime === undefined ? undefined : now - this.previousTime;
-    const decodedFps = video && this.previousFrames !== undefined && elapsed
-      ? (video.frameCount - this.previousFrames) * 1000 / elapsed : undefined;
+    const decodedFps = video && this.previousFrames !== undefined && elapsed && video.frames >= this.previousFrames
+      ? (video.frames - this.previousFrames) * 1000 / elapsed : undefined;
     this.previousTime = now;
-    this.previousFrames = video?.frameCount;
+    this.previousFrames = video?.frames;
     const changed = this.previousState !== stateKey;
     this.previousState = stateKey;
     if (!reason && !changed && ++this.samples % 5 !== 0) return;
     // Serialize immediately: DevTools must show the values at the event, not live objects.
     // Deliberately omit the relay URL, which contains the authentication token.
+    const audio = p.audio.out.stats.peek();
+    const arrival = (value: typeof video) => value?.arrival ? {
+      timestampMs: value.arrival.timestamp.asMillis(),
+      wallUnixMs: value.arrival.wall.asUnixMillis(),
+    } : undefined;
     console.info('[Player diagnostics]', JSON.stringify({
       at: new Date().toISOString(), playerId: this.id, stream: watch.getAttribute('name'),
       event: reason ?? (changed ? 'state-changed' : 'sample'),
       broadcastGeneration: this.broadcastGeneration, subscribed: !!active, ...state,
-      sampleIntervalMs: elapsed, decodedFps, videoStats: video,
-      audioStats: p.audio.out.stats.peek(),
-      videoTimestampMs: p.video.out.timestamp.peek(),
-      renderedTimestampMs: p.renderer.out.timestamp.peek(),
-      audioTimestampMs: p.audio.out.timestamp.peek(),
-      videoBuffered: p.video.out.buffered.peek(), audioBuffered: p.audio.out.buffered.peek(),
-      videoJitterMs: p.video.out.jitter.peek(), delayMs: p.sync.out.delay.peek(),
-      syncTimestampMs: p.sync.out.timestamp.peek(), maxAgeMs: p.sync.out.maxAge.peek(),
+      sampleIntervalMs: elapsed, decodedFps,
+      videoStats: video ? {
+        frames: video.frames, bytes: video.bytes, late: video.late,
+        errors: video.errors, stalls: video.stalls,
+        stalledMs: video.stalled.asMillis(), arrival: arrival(video),
+      } : undefined,
+      audioStats: audio ? {
+        frames: audio.frames, bytes: audio.bytes, late: audio.late,
+        errors: audio.errors, stalls: audio.stalls, underruns: audio.underruns, skips: audio.skips,
+        stalledMs: audio.stalled.asMillis(), trimmedMs: audio.trimmed.asMillis(),
+        acceleratedMs: audio.accelerated.asMillis(), arrival: arrival(audio),
+      } : undefined,
+      videoTimestampMs: p.video.out.timestamp.peek()?.asMillis(),
+      renderedTimestampMs: p.renderer.out.timestamp.peek()?.asMillis(),
+      audioTimestampMs: p.audio.out.timestamp.peek()?.asMillis(),
+      videoBuffered: p.video.out.buffered.peek().map(range => ({startMs: range.start.asMillis(), endMs: range.end.asMillis()})),
+      audioBuffered: p.audio.out.buffered.peek().map(range => ({startMs: range.start.asMillis(), endMs: range.end.asMillis()})),
+      delayMs: p.sync.out.delay.peek().asMillis(),
+      syncTimestampMs: p.sync.out.timestamp.peek()?.asMillis(), maxDelayMs: p.sync.out.maxDelay.peek().asMillis(),
       display: p.video.out.display.peek(),
     }));
   }
