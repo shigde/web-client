@@ -1,6 +1,6 @@
 {
   "name": "web-client",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "scripts": {
     "ng": "ng",
     "generate-env": "node scripts/generate-env.js",
