@@ -151,6 +151,10 @@ export class StreamComponent {
 
   }
 
+  get playbackDelay(): string {
+    return ('playbackDelay' in (this.stream ?? {}) ? (this.stream as StreamPreview).playbackDelay : undefined) ?? 'auto';
+  }
+
   private previewFromOwned(video: RecordedVideo): StreamPreview {
     this.ownedReplay = video;
     return {uuid: video.uuid, type: 'video', title: video.title, thumbnail: video.thumbnail,
