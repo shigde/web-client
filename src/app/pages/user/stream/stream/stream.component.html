@@ -30,7 +30,7 @@
                   appPlayerDiagnostics
                   url="{{playbackUrl}}"
                   name="{{streamUuid}}"
-                  delay="auto">
+                  [attr.delay]="playbackDelay">
                   <canvas></canvas>
                 </moq-watch>
               </moq-watch-ui>

@@ -1,6 +1,6 @@
 {
   "name": "web-client",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "scripts": {
     "ng": "ng",
     "generate-env": "node scripts/generate-env.js",
@@ -55,7 +55,7 @@
   },
   "dependencies": {
     "@moq/watch": "^0.22.0",
-    "@shigde/core": "1.6.0",
+    "@shigde/core": "1.7.0",
     "hls.js": "^1.7.4"
   }
 }
