@@ -55,7 +55,7 @@
   },
   "dependencies": {
     "@moq/watch": "^0.22.0",
-    "@shigde/core": "1.7.0",
+    "@shigde/core": "file:.yalc/@shigde/core",
     "hls.js": "^1.7.4"
   }
 }

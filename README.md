@@ -2,6 +2,23 @@
 
 The **Shig Web Client** is the official and reliable frontend of the Shig Federative Service, making access simple and efficient.
 
+## Administrator federation view
+
+Administrators can open **Admin → Federation** (`/admin/federation`) to review pending
+Follow requests. The page shows the actor's full URL, domain, type, and receipt time.
+Accepting or rejecting requires confirmation and saves the administrator's decision
+through `FederationService` from `@shigde/core`.
+
+Each request has a detail URL, `/admin/federation/follow-requests/{id}`, which remains
+usable after the decision. It shows response delivery separately: queued, sending,
+delivered, or failed, including attempts, last HTTP status, and retry/completion times.
+The view does not treat an accepted request as a delivered response. Details update
+while subscribed and visible, and stop after terminal delivery or loss of access.
+
+The backend must provide the administrator Follow APIs and have federation enabled
+for decisions. The SDK local package must include the new `FederationService` exports.
+Both routes use the existing `AdminAccessGuard`; the server enforces authorization too.
+
 ## Development
 
 Create a local runtime configuration first:

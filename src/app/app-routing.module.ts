@@ -1,5 +1,6 @@
 import {MessagesComponent} from './pages/messages/messages.component';
 import {UsersComponent as AdminUsersComponent} from './pages/admin/users/users.component';
+import {FederationComponent} from './pages/admin/federation/federation.component';
 import {StreamingSettingsComponent as AdminStreamingSettingsComponent} from './pages/admin/settings/streaming-settings.component';
 import {NgModule} from '@angular/core';
 import {RouterModule, Routes} from '@angular/router';
@@ -27,6 +28,8 @@ const routes: Routes = [
   {path: 'dashboard', component: DashboardComponent, canActivate: [publicDashboardGuard]},
   {path: 'admin/dashboard', redirectTo: 'admin/monitoring', pathMatch: 'full'},
   {path: 'admin/users', component: AdminUsersComponent, canActivate: [AdminAccessGuard]},
+  {path: 'admin/federation', component: FederationComponent, canActivate: [AdminAccessGuard]},
+  {path: 'admin/federation/follow-requests/:id', component: FederationComponent, canActivate: [AdminAccessGuard]},
   {path: 'admin/settings/streaming', component: AdminStreamingSettingsComponent, canActivate: [AdminAccessGuard]},
   {path: 'admin/monitoring', component: AdminDashboardComponent, canActivate: [AdminAccessGuard]},
   {path: 'messages', component: MessagesComponent, canActivate: [UserAccessGuard]},
