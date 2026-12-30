@@ -16,8 +16,7 @@ import {ValidInput} from '../../../validators/valid-types';
     NgClass
   ],
   standalone: true,
-  templateUrl: './update-password.component.html',
-  styleUrl: './update-password.component.scss'
+  templateUrl: './update-password.component.html'
 })
 export class UpdatePasswordComponent {
 

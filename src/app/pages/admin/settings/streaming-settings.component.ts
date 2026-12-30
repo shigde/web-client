@@ -1,54 +1,109 @@
-import {Component, OnInit, inject} from '@angular/core';
-import {FormsModule} from '@angular/forms';
+import {Component, DestroyRef, OnInit, inject} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {FormControl, ReactiveFormsModule} from '@angular/forms';
 import {RouterLink} from '@angular/router';
 import {UserService} from '@shigde/core';
+import {AlertService} from '../../../providers/alert.service';
+import {AlertKind} from '../../../entities/alert';
 
 type Mode = 'request' | 'open' | 'locked';
 
 @Component({
   selector: 'app-admin-streaming-settings',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './streaming-settings.component.html'
 })
 export class StreamingSettingsComponent implements OnInit {
+  private readonly alerts = inject(AlertService);
   private readonly service = inject(UserService);
-  mode: Mode = 'request';
-  publicContentEnabled = true;
+  private readonly destroyRef = inject(DestroyRef);
+  readonly modeControl = new FormControl<Mode>({value: 'request', disabled: true}, {nonNullable: true});
+  readonly publicContentControl = new FormControl({value: true, disabled: true}, {nonNullable: true});
+  savedMode: Mode | null = null;
+  savedPublicContentEnabled: boolean | null = null;
   loading = true;
   saving = false;
+  savingTarget: 'public' | 'mode' | null = null;
   error = '';
   message = '';
 
+  constructor() {
+    this.modeControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(mode => this.changeMode(mode));
+    this.publicContentControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(enabled => this.changePublicContent(enabled));
+  }
+
   ngOnInit(): void {
-    this.service.getStreamingPolicy().subscribe({
-      next: policy => { this.mode = policy.mode; this.publicContentEnabled = policy.publicContentEnabled; this.loading = false; },
-      error: () => { this.error = 'Streaming policy could not be loaded.'; this.loading = false; }
+    this.service.getStreamingPolicy().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: policy => {
+        this.savedMode = policy.mode;
+        this.savedPublicContentEnabled = policy.publicContentEnabled;
+        this.modeControl.setValue(policy.mode, {emitEvent: false});
+        this.publicContentControl.setValue(policy.publicContentEnabled, {emitEvent: false});
+        this.loading = false;
+        this.finishSaving();
+      },
+      error: () => {
+        this.error = 'Streaming policy could not be loaded.';
+        this.loading = false;
+        void this.alerts.alert(AlertKind.DANGER, this.error);
+      }
     });
   }
 
-  save(): void {
-    if (this.saving) return;
-    const warning = this.mode === 'locked'
-      ? 'Hard reset: all non-admin live streams will stop, public streams and recordings will be unpublished, and individual approvals will be cleared. Continue?'
-      : this.mode === 'open'
-        ? 'Open streaming: every channel may publish without approval, except channels explicitly blocked. Continue?'
-        : 'Request approval: channels without an individual approval will need to ask before publishing. Continue?';
-    if (!confirm(warning)) return;
-    this.saving = true; this.error = ''; this.message = '';
-    this.service.setStreamingPolicy(this.mode).subscribe({
-      next: () => { this.message = 'Streaming policy saved.'; this.saving = false; },
-      error: () => { this.error = 'Streaming policy could not be saved.'; this.saving = false; }
+  private changeMode(mode: Mode): void {
+    if (this.savedMode !== null) this.modeControl.setValue(this.savedMode, {emitEvent: false});
+    if (this.saving || this.savedMode === null || mode === this.savedMode) return;
+    this.startSaving('mode');
+    this.service.setStreamingPolicy(mode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.savedMode = mode;
+        this.modeControl.setValue(mode, {emitEvent: false});
+        this.message = 'Streaming policy saved.';
+        this.finishSaving();
+        void this.alerts.alert(AlertKind.SUCCESS, this.message);
+      },
+      error: () => this.saveFailed('Streaming policy could not be saved.')
     });
   }
 
-  savePublicContent(): void {
-    if (this.saving) return;
-    if (!this.publicContentEnabled && !confirm('Disable public access? All streams and replays will become private. Published replays will stay published and remain visible to logged-in users. Re-enabling public access will leave existing content private. The web dashboard will require login. Continue?')) return;
-    this.saving = true; this.error = ''; this.message = '';
-    this.service.setPublicContentEnabled(this.publicContentEnabled).subscribe({
-      next: () => { this.message = this.publicContentEnabled ? 'Public access enabled. Existing content remains private; new streams can be public.' : 'Public access disabled. Streams and replays are private; published replays remain published for logged-in users. The dashboard requires login.'; this.saving = false; },
-      error: () => { this.error = 'Public access setting could not be saved.'; this.saving = false; }
+  private changePublicContent(enabled: boolean): void {
+    if (this.savedPublicContentEnabled !== null) this.publicContentControl.setValue(this.savedPublicContentEnabled, {emitEvent: false});
+    if (this.saving || this.savedPublicContentEnabled === null || enabled === this.savedPublicContentEnabled) return;
+    this.startSaving('public');
+    this.service.setPublicContentEnabled(enabled).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: saved => {
+        this.savedPublicContentEnabled = saved;
+        this.publicContentControl.setValue(saved, {emitEvent: false});
+        this.message = saved
+          ? 'Public access enabled. Existing content remains private; new streams can be public.'
+          : 'Public access disabled. Streams and replays are private; published replays remain published for logged-in users. The dashboard requires login.';
+        this.finishSaving();
+        void this.alerts.alert(AlertKind.SUCCESS, this.message);
+      },
+      error: () => this.saveFailed('Public access setting could not be saved.')
     });
+  }
+
+  private startSaving(target: 'public' | 'mode'): void {
+    this.saving = true;
+    this.savingTarget = target;
+    this.error = '';
+    this.message = '';
+    this.modeControl.disable({emitEvent: false});
+    this.publicContentControl.disable({emitEvent: false});
+  }
+
+  private finishSaving(): void {
+    this.saving = false;
+    this.savingTarget = null;
+    if (this.savedMode !== null) this.modeControl.enable({emitEvent: false});
+    if (this.savedPublicContentEnabled !== null) this.publicContentControl.enable({emitEvent: false});
+  }
+
+  private saveFailed(message: string): void {
+    this.error = message;
+    this.finishSaving();
+    void this.alerts.alert(AlertKind.DANGER, this.error);
   }
 }

@@ -58,6 +58,10 @@ svg#clouds {
 @import 'scss/buttons';
 
 @import 'scss/forms';
+@import '@shigde/core/assets/scss/device-management';
+@import 'scss/headings';
+@import 'scss/channel';
+@import 'scss/admin';
 
 // Secondary immutable channel identity below the editable display name.
 .channel-identity-caption {

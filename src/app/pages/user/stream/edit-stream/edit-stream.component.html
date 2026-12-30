@@ -1,15 +1,18 @@
-<div class="container editor-page">
-  <h2 class="editor-title">
+<div class="container editor-page stream-editor">
+  <header class="page-heading stream-editor-heading">
+  <h2><i class="bi bi-camera-video" aria-hidden="true"></i>
     @if (isEdit) {
       Edit Stream
     } @else {
       New Stream
     }
   </h2>
+  <p class="page-heading-description">{{ isEdit ? 'Update your stream, schedule and guests.' : 'Set up your stream, choose a start time and invite guests.' }}</p>
+  </header>
   @if (isEdit && stream && currentUser?.uuid === stream.ownerUuid) {
     <shig-recording-controls [streamUuid]="streamUuid" [live]="stream.isLive"></shig-recording-controls>
   }
-  <form class="editor-form bg-body border rounded-2 needs-validation" [formGroup]="streamForm" (ngSubmit)="save(fileInput)">
+  <form class="editor-form needs-validation" [formGroup]="streamForm" (ngSubmit)="save()">
 
     <!--    Nav Tab menu -------------------------------------------------------------------------------------------------->
     <nav>
@@ -45,11 +48,20 @@
            aria-labelledby="nav-stream-tab"
            tabindex="0"
       >
-        <h3 class="editor-section-title">General</h3>
+        <section class="editor-panel" aria-labelledby="stream-general-heading">
+          <div class="editor-panel-header">
+            <h3 id="stream-general-heading" class="editor-panel-title">Stream information</h3>
+            <details class="admin-disclosure admin-disclosure--description">
+              <summary class="admin-panel-description">Introduce your stream to viewers.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+              <div class="admin-disclosure-body"><p>Choose a title between 4 and 120 characters. A description helps viewers understand your stream. Description and support text are optional, with limits of 10,000 and 1,000 characters respectively.</p></div>
+            </details>
+          </div>
+          <div class="editor-panel-body">
         <div class="editor-row">
           <label for="title" class="form-label">Title*</label>
           <div class="editor-field">
-            <input type="text" class="form-control" id="title" formControlName="title" name="title">
+            <input type="text" class="form-control" id="title" formControlName="title" name="title" aria-describedby="stream-title-count">
+            <app-character-count id="stream-title-count" [value]="streamForm.get('title')?.value" [limit]="120"></app-character-count>
 
             @if (isFieldInvalid('title')) {
               <div class="invalid">
@@ -60,7 +72,7 @@
                   <div>Title must be at least 4 characters long.</div>
                 }
                 @if (getFieldError('title', 'maxlength')) {
-                  <div>Title can only be 50 characters long.</div>
+                  <div>Title can be at most 120 characters long.</div>
                 }
               </div>
             }
@@ -69,22 +81,16 @@
         </div>
 
         <div class="editor-row">
-          <label for="file" class="form-label">Thumbnail</label>
-          <div class="editor-field">
-            <input class="form-control" type="file" id="file" #fileInput placeholder="Default Thumbnail">
-          </div>
-        </div>
-
-        <div class="editor-row">
           <label for="description" class="form-label">Description</label>
           <div class="editor-field">
             <textarea class="form-control" id="description" rows="3" formControlName="description"
-                      name="description"></textarea>
+                      name="description" aria-describedby="stream-description-count"></textarea>
+            <app-character-count id="stream-description-count" [value]="streamForm.get('description')?.value" [limit]="10000"></app-character-count>
 
             @if (isFieldInvalid('description')) {
               <div class="invalid">
                 @if (getFieldError('description', 'maxlength')) {
-                  <div>Description can only be 250 characters long.</div>
+                  <div>Description can be at most 10,000 characters long.</div>
                 }
               </div>
             }
@@ -95,68 +101,108 @@
         <div class="editor-row">
           <label for="support" class="form-label">Support</label>
           <div class="editor-field">
-            <textarea class="form-control" id="support" rows="2" formControlName="support" name="support"></textarea>
+            <textarea class="form-control" id="support" rows="2" formControlName="support" name="support" aria-describedby="stream-support-count"></textarea>
+            <app-character-count id="stream-support-count" [value]="streamForm.get('support')?.value" [limit]="1000"></app-character-count>
             @if (isFieldInvalid('support')) {
               <div class="invalid">
                 @if (getFieldError('support', 'maxlength')) {
-                  <div>Support can only be 150 characters long.</div>
+                  <div>Support can be at most 1,000 characters long.</div>
                 }
               </div>
             }
           </div>
         </div>
 
-        <hr>
-
-        <h3 class="editor-section-title">Schedule</h3>
-        <div class="editor-row">
-          <label for="time" class="form-label">Time*</label>
-          <div class="editor-field">
-            <ngb-timepicker
-              id="time"
-              [(ngModel)]="time"
-              [ngModelOptions]="{standalone: true}"
-              #timepicker
-            />
-            <small class="pt-2">Add a start time in HH:MM format (e.g., 08:30 or 15:45).</small>
           </div>
-        </div>
-
-        <hr>
-
+        </section>
+        <section class="editor-panel" aria-labelledby="stream-thumbnail-heading">
+          <div class="editor-panel-header">
+            <h3 id="stream-thumbnail-heading" class="editor-panel-title">Thumbnail</h3>
+            <details class="admin-disclosure admin-disclosure--description">
+              <summary class="admin-panel-description">Choose a preview image for your stream.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+              <div class="admin-disclosure-body">
+                <p id="thumbnail-upload-hint">Drop an image onto the upload area or click to choose a file. PNG, JPEG and GIF images up to 10 MB are supported. The default image is used until you select your own. When editing a stream, your current thumbnail is kept unless you choose a replacement.</p>
+              </div>
+            </details>
+          </div>
+          <div class="editor-panel-body">
         <div class="editor-row">
-          <label for="date-picker" class="form-label">Day*</label>
           <div class="editor-field">
-            <div class="input-group" id="date-picker-group">
-              <input type="text" id="date-picker" class="form-control" aria-label="day"
-                     aria-describedby="button-addon2" ngbDatepicker #d="ngbDatepicker" formControlName="day">
-              <button class="btn btn-outline-primary group-btn" type="button" (click)="d.toggle()">Select a Day</button>
+            <div class="editor-upload" role="group" aria-labelledby="stream-thumbnail-heading">
+              <img class="editor-upload-preview" [src]="thumbnailSource" alt="Stream thumbnail preview"
+                   (error)="thumbnailImage.src = defaultThumbnail" #thumbnailImage>
+              <div class="editor-upload-content">
+                <input class="visually-hidden" type="file" id="file" #fileInput accept="image/png,image/jpeg,image/gif"
+                       [disabled]="isUploading" (change)="onThumbnailSelected(fileInput)" tabindex="-1"
+                       aria-label="Choose a stream thumbnail">
+                <button type="button" class="editor-upload-zone" [class.editor-upload-zone--dragging]="thumbnailDragActive"
+                        [disabled]="isUploading" (click)="fileInput.click()" aria-describedby="thumbnail-upload-hint"
+                        (dragenter)="onThumbnailDrag($event, true)" (dragleave)="onThumbnailDrag($event, false)"
+                        (dragover)="onThumbnailDragOver($event)" (drop)="onThumbnailDrop($event)">
+                  <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+                  <span class="editor-upload-title">Upload thumbnail</span>
+                  <span class="editor-upload-description">Drop an image here or click to choose</span>
+                </button>
+                @if (selectedThumbnail) {
+                  <p class="editor-upload-description" aria-live="polite">{{ selectedThumbnail.name }}</p>
+                  <div class="editor-upload-actions">
+                    <button type="button" class="btn btn-outline-secondary" [disabled]="isUploading" (click)="clearThumbnailSelection()">Undo selection</button>
+                  </div>
+                }
+              </div>
             </div>
-
-            @if (isFieldInvalid('day')) {
-              <div class="invalid">
-                @if (getFieldError('day', 'required')) {
-                  <div>A Day is required.</div>
-                }
-                @if (getFieldError('day', 'ngbDate')) {
-                  <div>A Day must be a valid date (Ex: yyyy-mm-dd)</div>
-                }
-              </div>
-            }
-
+            @if (thumbnailError) { <p class="invalid" role="alert">{{ thumbnailError }}</p> }
           </div>
         </div>
 
-        <hr>
-
-        <h3 class="editor-section-title">Visibility</h3>
-        <div class="editor-row">
-          <label for="public" class="form-label">Is Public</label>
-          <div class="editor-field">
+          </div>
+        </section>
+        <section class="editor-panel" aria-labelledby="stream-schedule-heading">
+          <div class="editor-panel-header">
+            <h3 id="stream-schedule-heading" class="editor-panel-title">Schedule</h3>
+            <details class="admin-disclosure admin-disclosure--description">
+              <summary class="admin-panel-description">Choose the day and start time.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+              <div class="admin-disclosure-body"><p>Choose the planned date and start time using your device’s date and time controls. Both fields use your local time zone.</p></div>
+            </details>
+          </div>
+          <div class="editor-panel-body editor-schedule-grid">
+            <div class="editor-row">
+              <label for="stream-date" class="form-label">Date*</label>
+              <input type="date" id="stream-date" class="form-control" formControlName="day"
+                     aria-describedby="schedule-timezone stream-date-error" [attr.aria-invalid]="isFieldInvalid('day')">
+              @if (isFieldInvalid('day')) {
+                <p id="stream-date-error" class="invalid">Choose a valid date.</p>
+              }
+            </div>
+            <div class="editor-row">
+              <label for="stream-time" class="form-label">Start time*</label>
+              <input type="time" id="stream-time" class="form-control" formControlName="time" step="60"
+                     aria-describedby="schedule-timezone stream-time-error" [attr.aria-invalid]="isFieldInvalid('time')">
+              @if (isFieldInvalid('time')) {
+                <p id="stream-time-error" class="invalid">Choose a valid start time.</p>
+              }
+            </div>
+            <p id="schedule-timezone" class="editor-schedule-note"><i class="bi bi-clock" aria-hidden="true"></i> Local time · {{ scheduleTimezone }}</p>
+          </div>
+        </section>
+        <section class="editor-panel" aria-labelledby="stream-visibility-heading">
+          <div class="editor-panel-header">
+            <h3 id="stream-visibility-heading" class="editor-panel-title">Visibility</h3>
+            <details class="admin-disclosure admin-disclosure--description">
+              <summary class="admin-panel-description">Choose whether your stream is public.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+              <div class="admin-disclosure-body"><p>Public visibility is available only when the server administrator allows public content.</p></div>
+            </details>
+          </div>
+          <div class="editor-panel-body">
+        <div class="editor-row editor-toggle-row">
+          <label for="public" class="form-label">Public stream</label>
+          <div class="editor-field form-switch">
             <input class="form-check-input" type="checkbox" id="public" formControlName="isPublic">
-            @if (!publicContentEnabled) { <div class="form-text">Public content is disabled by the server administrator.</div> }
           </div>
         </div>
+        @if (!publicContentEnabled) { <p class="form-text mb-0">Public content is disabled by the server administrator.</p> }
+          </div>
+        </section>
       </div>
 
       <!--    Nav Tab Protocol content -------------------------------------------------------------------------------->
@@ -293,13 +339,19 @@
         aria-labelledby="nav-guest-tab"
         tabindex="0"
       >
+        <section class="editor-panel" aria-labelledby="stream-guests-heading">
+          <div class="editor-panel-header">
+            <h3 id="stream-guests-heading" class="editor-panel-title">Guests</h3>
+            <p class="admin-panel-description">Choose who you want to invite to your stream.</p>
+          </div>
+          <div class="editor-panel-body">
         <app-stream-friends [deferred]="true" [streamUuid]="isEdit ? streamUuid : undefined"
                             [userUuid]="currentUser?.uuid" (guestsChange)="selectedGuestUuids = $event"></app-stream-friends>
+          </div>
+        </section>
       </div>
     </div>
     <!---    End Nav Tab content -------------------------------------------------------------------------------------->
-
-    <hr>
 
     <!--    Button row ------------------------------------------------------------------------------------------------>
     <div class="editor-actions">

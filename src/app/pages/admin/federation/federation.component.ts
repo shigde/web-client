@@ -1,4 +1,6 @@
 import {Component, DestroyRef, inject} from '@angular/core';
+import {AlertService} from '../../../providers/alert.service';
+import {AlertKind} from '../../../entities/alert';
 import {DatePipe} from '@angular/common';
 import {HttpErrorResponse} from '@angular/common/http';
 import {ActivatedRoute, RouterLink} from '@angular/router';
@@ -12,7 +14,6 @@ type Decision = 'accept' | 'reject';
   selector: 'app-admin-federation',
   imports: [DatePipe, RouterLink],
   templateUrl: './federation.component.html',
-  styleUrl: './federation.component.scss',
 })
 export class FederationComponent {
   requests: FollowRequest[] = [];
@@ -31,6 +32,7 @@ export class FederationComponent {
   saving = false;
   actionError = '';
   message = '';
+  private readonly alerts = inject(AlertService);
   private readonly service = inject(FederationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reloadList = new Subject<number>();
@@ -111,13 +113,17 @@ export class FederationComponent {
           this.selected = updated;
           this.message = `Request ${updated.status}. The decision is saved; delivery is shown separately below.`;
           this.confirmation = null;
+          void this.alerts.alert(AlertKind.SUCCESS, this.message);
         }
         this.saving = false;
         this.reloadList.next(this.offset);
         this.pauseDetail.next(false);
       },
       error: error => {
-        if (this.selectedId === request.id) this.actionError = this.decisionError(error);
+        if (this.selectedId === request.id) {
+          this.actionError = this.decisionError(error);
+          void this.alerts.alert(AlertKind.DANGER, this.actionError);
+        }
         this.confirmation = null;
         this.saving = false;
         // A timeout may occur after commit; refresh instead of assuming the decision failed.

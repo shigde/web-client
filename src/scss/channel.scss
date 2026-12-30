@@ -1,0 +1,152 @@
+// Public channel browsing. Dashboard styling is kept separate.
+.channel-page {
+  .channel-content { padding-top: 1.5rem; }
+  .channel-content-section + .channel-content-section { margin-top: 2rem; }
+  .channel-content-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: 1rem; }
+  .channel-content-heading h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+  .channel-view-all { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem 0; border: 0; background: transparent; color: var(--bs-primary-text-emphasis); font-size: .875rem; }
+  .channel-view-all:hover { text-decoration: underline; }
+  .channel-view-all:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 3px; }
+  .channel-content-toolbar {
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-tertiary-bg);
+  }
+  .channel-search { position: relative; width: 100%; max-width: 28rem; }
+  .channel-search .form-control {
+    min-height: 2.75rem;
+    padding-inline: 2.5rem 2.75rem;
+    background: var(--bs-body-bg);
+    &::-webkit-search-cancel-button { -webkit-appearance: none; }
+  }
+  .channel-search-icon { position: absolute; inset-inline-start: .875rem; inset-block-start: 50%; transform: translateY(-50%); color: var(--bs-secondary-color); pointer-events: none; }
+  .channel-search-clear {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block: 0;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--bs-border-radius);
+    background: transparent;
+    color: var(--bs-secondary-color);
+    font-size: .875rem;
+    &:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -3px; }
+  }
+  @media (hover: hover) { .channel-search-clear:hover { color: var(--bs-body-color); background: rgba(var(--bs-secondary-rgb), .1); } }
+  .channel-content-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+  .channel-content-grid > app-stream-preview-card { display: block; min-width: 0; }
+  .channel-content-status { margin: 1.5rem 0; }
+  .channel-content .channel-empty h2 { margin-bottom: .5rem; font-size: 1.1rem; }
+  .channel-load-more { display: flex; justify-content: center; margin-top: 1.5rem; }
+  .channel-replay-state { display: grid; gap: .25rem; min-width: 0; flex: 1; }
+  .channel-publication-state { font-size: .8125rem; }
+  .channel-owner-panel { display: grid; gap: 1.5rem; padding-top: 1.5rem; }
+  .channel-owner-panel > .alert, .channel-dashboard-content > .editor-panel { margin-bottom: 0; }
+  .channel-dashboard-layout { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); align-items: start; gap: 1.5rem; }
+  .channel-dashboard-sidebar { position: sticky; top: 1rem; min-width: 0; padding-inline-end: 1rem; border-inline-end: 1px solid var(--bs-border-color); }
+  .channel-dashboard-menu { display: grid; gap: .375rem; list-style: none; padding: 0; margin: 0; }
+  .channel-dashboard-menu button {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    width: 100%;
+    padding: .875rem .75rem;
+    border: 0;
+    border-inline-start: 3px solid transparent;
+    border-radius: var(--bs-border-radius);
+    background: transparent;
+    color: var(--bs-secondary-color);
+    text-align: start;
+    font-size: .9375rem;
+    font-weight: 500;
+    .bi { flex-shrink: 0; }
+    &.active { border-inline-start-color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), .1); color: var(--bs-primary-text-emphasis); font-weight: 600; }
+    &:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+  }
+  @media (hover: hover) { .channel-dashboard-menu button:not(.active):hover { background: var(--bs-tertiary-bg); color: var(--bs-body-color); } }
+  .channel-dashboard-mobile { display: none; }
+  .channel-dashboard-content { min-width: 0; }
+  .channel-dashboard-settings { --settings-control-column: 11rem; --settings-control-gap: 1.25rem; display: grid; gap: 1.5rem; min-width: 0; }
+  .channel-dashboard-settings > .editor-panel { margin-bottom: 0; }
+  .channel-dashboard-select-label { display: block; margin-bottom: .375rem; color: var(--bs-secondary-color); font-size: .8125rem; }
+  .channel-dashboard-heading { display: grid; grid-template-columns: minmax(0, 1fr) var(--settings-control-column, auto); align-items: center; gap: var(--settings-control-gap, 1rem); }
+  .channel-dashboard-heading > .admin-state { justify-self: center; max-width: 100%; font-size: .8125rem; font-weight: 500; text-align: center; }
+  .channel-dashboard-description { margin: 0; color: var(--bs-secondary-color); font-size: .9375rem; line-height: 1.6; }
+  .channel-dashboard-actions { display: grid; grid-template-columns: minmax(0, 1fr) var(--settings-control-column, auto); gap: var(--settings-control-gap, 1rem); margin-top: 1rem; }
+  .channel-dashboard-actions > .btn { grid-column: 2; justify-self: center; max-width: 100%; }
+  .channel-setting-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--settings-control-column, 9rem);
+    align-items: center;
+    gap: var(--settings-control-gap, 1.25rem);
+    padding: .5rem 0;
+    margin: 0;
+    font-size: .9375rem;
+    font-weight: 600;
+    .form-check-input { float: none; margin: 0; justify-self: center; }
+  }
+  // Keep the host's control axis consistent across packaged device templates.
+  .channel-dashboard-settings shig-device-management {
+    container: channel-devices / inline-size;
+    .device-actions { width: 100%; margin-inline-start: auto; justify-content: flex-end; }
+    .device-actions > .btn { width: auto; max-width: 100%; padding: .375rem .625rem; font-size: .8125rem; }
+    .device-add-form, .device-add-section > .device-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--settings-control-column);
+      align-items: end;
+      gap: var(--settings-control-gap);
+    }
+    .device-add-form > input { min-width: 0; width: 100%; }
+    .device-add-form > .btn, .device-add-section > .device-form > .btn {
+      grid-column: 2;
+      justify-self: center;
+      width: auto;
+      max-width: 100%;
+      padding: .375rem .625rem;
+      font-size: .8125rem;
+    }
+  }
+  .channel-managed-streams { list-style: none; margin: 0; padding: 0; }
+  .channel-owner-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: 1rem 0; }
+  .channel-owner-row:first-child { padding-top: 0; }
+  .channel-owner-row:last-child { padding-bottom: 0; }
+  .channel-owner-row + .channel-owner-row { border-top: 1px solid var(--bs-border-color); }
+  .channel-managed-stream-info { min-width: 0; flex: 1 1 15rem; overflow-wrap: anywhere; }
+  .channel-managed-stream-title { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+  .channel-managed-stream-date { margin: .25rem 0 0; color: var(--bs-secondary-color); font-size: .875rem; }
+  .channel-past-streams > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; list-style: none; font-weight: 600; }
+  .channel-past-streams > summary::-webkit-details-marker { display: none; }
+  .channel-past-streams[open] > summary .bi { transform: rotate(180deg); }
+  .channel-past-stream-list { margin-top: 1.25rem; }
+  @media (max-width: 1199.98px) { .channel-content-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; } }
+  @media (max-width: 767.98px) {
+    .channel-dashboard-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .channel-dashboard-sidebar { display: none; }
+    .channel-dashboard-mobile { display: block; }
+  }
+  @media (max-width: 575.98px) {
+    .channel-content-grid { grid-template-columns: minmax(0, 1fr); }
+    .channel-content-toolbar { padding: .75rem; }
+    .channel-search { max-width: none; }
+    .channel-owner-panel .editor-panel-header, .channel-owner-panel .editor-panel-body { padding: 1rem; }
+    .channel-dashboard-settings { --settings-control-column: 7.5rem; --settings-control-gap: 1rem; }
+    .channel-dashboard-settings shig-device-management {
+      .device-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+      .device-add-form, .device-add-section > .device-form { grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; }
+      .device-add-form > input, .device-add-section > .device-form > .device-field { grid-column: 1; }
+      .device-add-form > .btn, .device-add-section > .device-form > .btn { justify-self: end; white-space: nowrap; }
+    }
+    .channel-owner-row > .btn { margin-inline-start: auto; }
+  }
+  @container channel-devices (max-width: 18rem) {
+    .channel-dashboard-settings shig-device-management {
+      .device-add-form, .device-add-section > .device-form { grid-template-columns: minmax(0, 1fr); }
+      .device-add-form > input, .device-add-section > .device-form > .device-field { grid-column: 1; }
+      .device-add-form > .btn, .device-add-section > .device-form > .btn { grid-column: 1; justify-self: end; }
+    }
+  }
+}

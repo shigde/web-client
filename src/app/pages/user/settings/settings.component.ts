@@ -5,8 +5,7 @@ import {ThemeSelectionComponent} from '../../../component/theme-selection/theme-
 @Component({
   selector: 'app-settings',
   imports: [UpdatePasswordComponent, ThemeSelectionComponent],
-  templateUrl: './settings.component.html',
-  styleUrl: './settings.component.scss'
+  templateUrl: './settings.component.html'
 })
 export class SettingsComponent {
 

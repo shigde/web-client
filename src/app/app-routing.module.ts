@@ -1,6 +1,7 @@
 import {MessagesComponent} from './pages/messages/messages.component';
 import {UsersComponent as AdminUsersComponent} from './pages/admin/users/users.component';
 import {FederationComponent} from './pages/admin/federation/federation.component';
+import {AdminLayoutComponent} from './pages/admin/admin-layout.component';
 import {StreamingSettingsComponent as AdminStreamingSettingsComponent} from './pages/admin/settings/streaming-settings.component';
 import {NgModule} from '@angular/core';
 import {RouterModule, Routes} from '@angular/router';
@@ -26,12 +27,18 @@ import {StreamComponent} from './pages/user/stream/stream/stream.component';
 const routes: Routes = [
   {path: '', redirectTo: '/dashboard', pathMatch: 'full'},
   {path: 'dashboard', component: DashboardComponent, canActivate: [publicDashboardGuard]},
-  {path: 'admin/dashboard', redirectTo: 'admin/monitoring', pathMatch: 'full'},
-  {path: 'admin/users', component: AdminUsersComponent, canActivate: [AdminAccessGuard]},
-  {path: 'admin/federation', component: FederationComponent, canActivate: [AdminAccessGuard]},
-  {path: 'admin/federation/follow-requests/:id', component: FederationComponent, canActivate: [AdminAccessGuard]},
-  {path: 'admin/settings/streaming', component: AdminStreamingSettingsComponent, canActivate: [AdminAccessGuard]},
-  {path: 'admin/monitoring', component: AdminDashboardComponent, canActivate: [AdminAccessGuard]},
+  {
+    path: 'admin', component: AdminLayoutComponent, canActivate: [AdminAccessGuard],
+    children: [
+      {path: '', redirectTo: 'users', pathMatch: 'full'},
+      {path: 'dashboard', redirectTo: 'monitoring', pathMatch: 'full'},
+      {path: 'users', component: AdminUsersComponent, canActivate: [AdminAccessGuard]},
+      {path: 'federation', component: FederationComponent, canActivate: [AdminAccessGuard]},
+      {path: 'federation/follow-requests/:id', component: FederationComponent, canActivate: [AdminAccessGuard]},
+      {path: 'settings/streaming', component: AdminStreamingSettingsComponent, canActivate: [AdminAccessGuard]},
+      {path: 'monitoring', component: AdminDashboardComponent, canActivate: [AdminAccessGuard]},
+    ],
+  },
   {path: 'messages', component: MessagesComponent, canActivate: [UserAccessGuard]},
   {path: 'settings', component: SettingsComponent, canActivate: [UserAccessGuard]},
   {path: 'channel/:channelUuid', component: ChannelComponent},

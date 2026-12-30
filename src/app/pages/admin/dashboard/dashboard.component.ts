@@ -1,7 +1,6 @@
 import {Component, inject} from '@angular/core';
 import {DatePipe, DecimalPipe} from '@angular/common';
 import {HttpClient} from '@angular/common/http';
-import {RouterLink} from '@angular/router';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ParameterService, PollingService} from '@shigde/core';
 
@@ -118,22 +117,21 @@ interface RelayTotals {
 }
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, DecimalPipe, RouterLink],
+  imports: [DatePipe, DecimalPipe],
   templateUrl: './dashboard.component.html',
-  styleUrl: './dashboard.component.scss'
 })
 export class DashboardComponent {
-  readonly relayCharts: {title: string; metric: RelayRateMetric}[] = [
-    {title: 'Fetches', metric: 'fetches_per_second'},
-    {title: 'Frames', metric: 'frames_per_second'},
-    {title: 'Groups', metric: 'groups_per_second'},
-    {title: 'Datagrams', metric: 'datagrams_per_second'}
+  readonly relayCharts: {title: string; metric: RelayRateMetric; description: string; details: string}[] = [
+    {title: 'Fetches', metric: 'fetches_per_second', description: 'Group requests.', details: 'Requests to retrieve a specific MoQ group. Requests count even when the group is not found; this is not a count of viewers.'},
+    {title: 'Frames', metric: 'frames_per_second', description: 'Delivered data units.', details: 'Individual MoQ frames delivered within groups. These are transport data units, not necessarily video pictures; they can also carry audio or other data.'},
+    {title: 'Groups', metric: 'groups_per_second', description: 'Delivered frame groups.', details: 'MoQ groups delivered by the relay. A group bundles related frames within a track; it is not a group of users.'},
+    {title: 'Datagrams', metric: 'datagrams_per_second', description: 'Delivered standalone messages.', details: 'Messages delivered on MoQ datagram tracks. These are counted separately from frames and groups, not as underlying network packets.'}
   ];
-  readonly recorderCharts: {title: string; metric: RecorderRateMetric}[] = [
-    {title: 'Write throughput', metric: 'bytes_per_second'},
-    {title: 'Segments written', metric: 'segments_per_second'},
-    {title: 'Average disk write time', metric: 'write_latency_ms'},
-    {title: 'Average segment processing time', metric: 'processing_latency_ms'}
+  readonly recorderCharts: {title: string; metric: RecorderRateMetric; description: string; details: string}[] = [
+    {title: 'Write throughput', metric: 'bytes_per_second', description: 'Media saved per second.', details: 'Bytes of HLS media successfully written, divided by the time between monitoring samples. This measures recording output, not viewer download traffic.'},
+    {title: 'Segments written', metric: 'segments_per_second', description: 'Segments saved per second.', details: 'Successfully written HLS media segments per second between monitoring samples. A segment is a short piece of a recording, not an entire livestream.'},
+    {title: 'Average disk write time', metric: 'write_latency_ms', description: 'Time to save a segment.', details: 'Average duration of successful segment writes between monitoring samples, in milliseconds. This measures the write operation, not total playback latency. Zero is shown when no writes were recorded in that interval.'},
+    {title: 'Average segment processing time', metric: 'processing_latency_ms', description: 'Time to process a segment.', details: 'Average recorded processing duration per HLS segment between monitoring samples, in milliseconds, including the media write when present. This is not viewer playback latency. Zero is shown when no segments were processed in that interval.'}
   ];
   snapshot: Snapshot | null = null;
   relayHistory: RelayHistoryPoint[] = [];

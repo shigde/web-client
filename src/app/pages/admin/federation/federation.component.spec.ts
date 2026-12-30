@@ -1,4 +1,6 @@
 import {TestBed} from '@angular/core/testing';
+import {AlertService} from '../../../providers/alert.service';
+import {AlertKind} from '../../../entities/alert';
 import {ActivatedRoute, convertToParamMap} from '@angular/router';
 import {HttpErrorResponse} from '@angular/common/http';
 import {BehaviorSubject, of, Subject, throwError} from 'rxjs';
@@ -18,6 +20,7 @@ describe('Admin Federation', () => {
       last_http_status: null, next_attempt_at: '2026-12-28T11:00:00Z', completed_at: null},
   });
   const state = <T>(data: T): PollState<T> => ({data, loading: false, error: null, updatedAt: 1});
+  let alerts: jasmine.SpyObj<AlertService>;
   let service: jasmine.SpyObj<FederationService>;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let list: BehaviorSubject<PollState<FollowRequestPage>>;
@@ -25,6 +28,8 @@ describe('Admin Federation', () => {
   let component: FederationComponent;
 
   beforeEach(() => {
+    alerts = jasmine.createSpyObj('AlertService', ['alert']);
+    alerts.alert.and.returnValue(Promise.resolve());
     params = new BehaviorSubject(convertToParamMap({id: '42'}));
     list = new BehaviorSubject(state({requests: [pending], total: 1, offset: 0, limit: 50}));
     detail = new BehaviorSubject(state(pending));
@@ -34,6 +39,7 @@ describe('Admin Federation', () => {
     service.acceptFollowRequest.and.returnValue(of(decided()));
     service.rejectFollowRequest.and.returnValue(of(decided('rejected')));
     TestBed.configureTestingModule({providers: [
+      {provide: AlertService, useValue: alerts},
       {provide: FederationService, useValue: service}, {provide: ActivatedRoute, useValue: {paramMap: params}},
     ]});
     component = TestBed.runInInjectionContext(() => new FederationComponent());
@@ -68,6 +74,7 @@ describe('Admin Federation', () => {
     detail.next(state(pending));
     expect(component.selected?.status).toBe('accepted');
     expect(component.message).toContain('decision is saved');
+    expect(alerts.alert).toHaveBeenCalledWith(AlertKind.SUCCESS, component.message);
     expect(component.saving).toBeFalse();
   });
 
@@ -93,6 +100,7 @@ describe('Admin Federation', () => {
       component.ask('accept'); component.confirm();
       expect(component.selected?.status).toBe('accepted');
       expect(component.actionError).toContain(code === 409 ? 'different decision' : 'could not be confirmed');
+      expect(alerts.alert).toHaveBeenCalledWith(AlertKind.DANGER, component.actionError);
       expect(component.confirmation).toBeNull();
       expect(component.saving).toBeFalse();
     }

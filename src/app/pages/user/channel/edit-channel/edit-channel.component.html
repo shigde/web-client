@@ -1,13 +1,24 @@
-<div class="container editor-page">
-  <h2 class="editor-title">Edit Channel</h2>
-  <form class="editor-form bg-body border rounded-2 needs-validation" [formGroup]="channelForm" (ngSubmit)="save(fileInput)">
+<div class="container editor-page editor-page--sectioned">
+  <header class="page-heading editor-page-heading">
+    <h2><i class="bi bi-house" aria-hidden="true"></i>Edit Channel</h2>
+    <p class="page-heading-description">Manage your channel profile, banner and visibility.</p>
+  </header>
+  <form class="editor-form needs-validation" [formGroup]="channelForm" (ngSubmit)="save()">
 
-    <h3 class="editor-section-title">Channel profile</h3>
+    <section class="editor-panel" aria-labelledby="channel-profile-heading">
+      <div class="editor-panel-header">
+        <h3 id="channel-profile-heading" class="editor-panel-title">Channel profile</h3>
+        <details class="admin-disclosure admin-disclosure--description">
+          <summary class="admin-panel-description">Introduce your channel to viewers.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+          <div class="admin-disclosure-body"><p>Choose a display name of up to 100 characters. Other channels may use the same display name. Your channel identity is fixed. Description and support text are optional, with up to 1,000 characters each.</p></div>
+        </details>
+      </div>
+      <div class="editor-panel-body">
         <div class="editor-row">
       <label for="display-name" class="form-label">Display name*</label>
       <div class="editor-field">
-        <input type="text" class="form-control" id="display-name" formControlName="display_name" maxlength="100" aria-describedby="display-name-help">
-        <small id="display-name-help" class="text-body-secondary">Choose a name for your channel. Other channels may use the same display name.</small>
+        <input type="text" class="form-control" id="display-name" formControlName="display_name" aria-describedby="channel-display-name-count">
+        <app-character-count id="channel-display-name-count" [value]="channelForm.get('display_name')?.value" [limit]="100"></app-character-count>
         @if (channelForm.get('display_name')?.invalid && channelForm.get('display_name')?.touched) {
           <div class="text-danger">Enter a display name of 1–100 characters.</div>
         }
@@ -48,13 +59,14 @@
       <label for="description" class="form-label">Description</label>
       <div class="editor-field">
         <textarea class="form-control" rows="3" id="description" formControlName="description"
-                  name="description"></textarea>
+                  name="description" aria-describedby="channel-description-count"></textarea>
+        <app-character-count id="channel-description-count" [value]="description?.value" [limit]="1000"></app-character-count>
 
         @if (description?.invalid && (description?.dirty || description?.touched)) {
           <div class="invalid">
             @if (description?.hasError('maxlength')) {
               <div>
-                Description can only be 250 characters long.
+                Description can be at most 1,000 characters long.
               </div>
             }
           </div>
@@ -65,13 +77,14 @@
     <div class="editor-row">
       <label for="support" class="form-label">Support</label>
       <div class="editor-field">
-        <textarea class="form-control" rows="2" id="support" formControlName="support" name="support"></textarea>
+        <textarea class="form-control" rows="2" id="support" formControlName="support" name="support" aria-describedby="channel-support-count"></textarea>
+        <app-character-count id="channel-support-count" [value]="support?.value" [limit]="1000"></app-character-count>
 
         @if (support?.invalid && (support?.dirty || support?.touched)) {
           <div class="invalid">
             @if (support?.hasError('maxlength')) {
               <div>
-                Support can only be 150 characters long.
+                Support can be at most 1,000 characters long.
               </div>
             }
           </div>
@@ -79,24 +92,57 @@
       </div>
     </div>
 
-    <h3 class="editor-section-title">Appearance</h3>
-        <div class="editor-row">
-      <label for="file" class="form-label">Banner</label>
-      <div class="editor-field">
-        <input class="form-control" type="file" id="file" #fileInput placeholder="Default Banner">
       </div>
-    </div>
-
-
-    <h3 class="editor-section-title">Visibility</h3>
-        <div class="editor-row">
-      <label for="public" class="form-label">Is Public</label>
-      <div class="editor-field">
-          <input class="form-check-input" type="checkbox" formControlName="public" name="public" id="public">
+    </section>
+    <section class="editor-panel" aria-labelledby="channel-banner-heading">
+      <div class="editor-panel-header">
+        <h3 id="channel-banner-heading" class="editor-panel-title">Banner</h3>
+        <details class="admin-disclosure admin-disclosure--description">
+          <summary class="admin-panel-description">Choose an image for your channel.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+          <div class="admin-disclosure-body"><p id="banner-upload-hint">Drop an image onto the upload area or click to choose a file. PNG, JPEG and GIF images up to 10 MB are supported. Your current banner is kept when you save without selecting a new image. A default image is shown when your channel has no banner.</p></div>
+        </details>
       </div>
-    </div>
+      <div class="editor-panel-body">
+        <div class="editor-upload" role="group" aria-labelledby="channel-banner-heading">
+          <img class="editor-upload-preview" [src]="bannerSource" alt="Channel banner preview"
+               (error)="bannerImage.src = defaultBanner" #bannerImage>
+          <div class="editor-upload-content">
+            <input class="visually-hidden" type="file" id="file" #fileInput accept="image/png,image/jpeg,image/gif"
+                   [disabled]="isUploading" (change)="onBannerSelected(fileInput)" tabindex="-1" aria-label="Choose a channel banner">
+            <button type="button" class="editor-upload-zone" [class.editor-upload-zone--dragging]="bannerDragActive"
+                    [disabled]="isUploading" (click)="fileInput.click()" aria-describedby="banner-upload-hint"
+                    (dragenter)="onBannerDrag($event, true)" (dragleave)="onBannerDrag($event, false)"
+                    (dragover)="onBannerDragOver($event)" (drop)="onBannerDrop($event)">
+              <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+              <span class="editor-upload-title">Upload banner</span>
+              <span class="editor-upload-description">Drop an image here or click to choose</span>
+            </button>
+            @if (selectedBanner) {
+              <p class="editor-upload-description" aria-live="polite">{{ selectedBanner.name }}</p>
+              <div class="editor-upload-actions">
+                <button type="button" class="btn btn-outline-secondary" [disabled]="isUploading" (click)="clearBannerSelection()">Undo selection</button>
+              </div>
+            }
+          </div>
+        </div>
+        @if (bannerError) { <p class="invalid" role="alert">{{ bannerError }}</p> }
 
-    <hr>
+      </div>
+    </section>
+    <section class="editor-panel" aria-labelledby="channel-visibility-heading">
+      <div class="editor-panel-header">
+        <h3 id="channel-visibility-heading" class="editor-panel-title">Visibility</h3>
+        <p class="admin-panel-description">Choose whether your channel is public.</p>
+      </div>
+      <div class="editor-panel-body">
+        <div class="editor-row editor-toggle-row">
+          <label for="public" class="form-label">Public channel</label>
+          <div class="editor-field form-switch">
+            <input class="form-check-input" type="checkbox" formControlName="public" name="public" id="public">
+          </div>
+        </div>
+      </div>
+    </section>
 
     <div class="editor-actions">
       <div class="editor-action-inner">

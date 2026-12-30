@@ -1,4 +1,4 @@
-import {ChangeDetectorRef, Component} from '@angular/core';
+import {ChangeDetectorRef, Component, DestroyRef, inject} from '@angular/core';
 import {Channel, ChannelService, createAppLogger} from '@shigde/core';
 import {ActivatedRoute, Router} from '@angular/router';
 import {FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators} from '@angular/forms';
@@ -7,24 +7,26 @@ import {FederativeService} from '../../../../providers/federative.service';
 import {AlertKind} from '../../../../entities/alert';
 import {map} from 'rxjs/operators';
 import {AlertService} from '../../../../providers/alert.service';
+import {unicodeMaxLength} from '../../../../validators/text-length.validator';
+import {CharacterCountComponent} from '../../../../component/character-count/character-count.component';
 
 @Component({
   selector: 'app-edit-channel',
   imports: [
     FormsModule,
     ReactiveFormsModule,
+    CharacterCountComponent,
   ],
-  templateUrl: './edit-channel.component.html',
-  styleUrl: './edit-channel.component.scss'
+  templateUrl: './edit-channel.component.html'
 })
 export class EditChannelComponent {
   private readonly log = createAppLogger('EditChannelComponent');
 
   channelForm: FormGroup = new FormGroup({
-    display_name: new FormControl('', [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]),
+    display_name: new FormControl('', [Validators.required, unicodeMaxLength(100), Validators.pattern(/\S/)]),
     name: new FormControl('', [Validators.minLength(4), Validators.required, Validators.maxLength(50)]),
-    description: new FormControl('', [Validators.maxLength(250)]),
-    support: new FormControl('', [Validators.maxLength(150)]),
+    description: new FormControl('', [unicodeMaxLength(1000)]),
+    support: new FormControl('', [unicodeMaxLength(1000)]),
     public: new FormControl(false),
     file: new FormControl('')
   });
@@ -35,6 +37,64 @@ export class EditChannelComponent {
   private readonly channelUuid: string;
   public isUploading = false;
   public progress = {upload: 0};
+  readonly defaultBanner = 'assets/images/default-banner-2.jpg';
+  selectedBanner: File | null = null;
+  bannerPreview: string | null = null;
+  bannerError = '';
+  bannerDragActive = false;
+  private dragDepth = 0;
+  private readonly destroyRef = inject(DestroyRef);
+
+  get bannerSource(): string {
+    return this.bannerPreview ?? (this.channel?.banner_name ? `/static/${this.channel.banner_name}` : this.defaultBanner);
+  }
+
+  onBannerSelected(input: HTMLInputElement): void {
+    if (input.files?.length) this.selectBanner(input.files);
+    input.value = '';
+  }
+
+  onBannerDrag(event: DragEvent, entering: boolean): void {
+    event.preventDefault();
+    if (this.isUploading) return;
+    this.dragDepth = Math.max(0, this.dragDepth + (entering ? 1 : -1));
+    this.bannerDragActive = this.dragDepth > 0;
+  }
+
+  onBannerDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = this.isUploading ? 'none' : 'copy';
+  }
+
+  onBannerDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragDepth = 0;
+    this.bannerDragActive = false;
+    if (event.dataTransfer?.files.length) this.selectBanner(event.dataTransfer.files);
+  }
+
+  private selectBanner(files: FileList): void {
+    if (this.isUploading) return;
+    const file = files[0];
+    if (files.length !== 1 || !['image/png', 'image/jpeg', 'image/gif'].includes(file.type)) {
+      this.bannerError = 'Choose one PNG, JPEG or GIF image.';
+      return;
+    }
+    if (!file.size || file.size > 10 * 1024 * 1024) {
+      this.bannerError = 'Choose an image up to 10 MB that is not empty.';
+      return;
+    }
+    this.clearBannerSelection();
+    this.selectedBanner = file;
+    this.bannerPreview = URL.createObjectURL(file);
+  }
+
+  clearBannerSelection(): void {
+    if (this.bannerPreview) URL.revokeObjectURL(this.bannerPreview);
+    this.bannerPreview = null;
+    this.selectedBanner = null;
+    this.bannerError = '';
+  }
 
 
   constructor(
@@ -44,6 +104,7 @@ export class EditChannelComponent {
     activeRoute: ActivatedRoute,
     private readonly cdr: ChangeDetectorRef,
   ) {
+    this.destroyRef.onDestroy(() => this.clearBannerSelection());
     this.channelUuid = activeRoute.snapshot.params['channelUuid'];
     this.channelService.fetch(this.channelUuid).pipe(
       take(1),
@@ -75,15 +136,11 @@ export class EditChannelComponent {
     return this.channelForm.get('description');
   }
 
-  save(fileInput: any) {
+  save() {
 
     if (this.channelForm.valid) {
       this.isUploading = true;
-      let fileBlob = null;
-      let files: File[] = fileInput.files;
-      if (files.length > 0) {
-        fileBlob = files[0];
-      }
+      const fileBlob = this.selectedBanner;
 
       let channelName = FederativeService.joinDomainNameToString(this.channelForm.get('name')?.value, this.domain);
       // @ts-ignore

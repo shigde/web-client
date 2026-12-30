@@ -1,36 +1,33 @@
-<div class="container px-4 py-5">
-  <h2 class="pb-2 border-bottom">Settings</h2>
+<div class="container editor-page user-settings">
+  <header class="page-heading editor-page-heading">
+    <h2><i class="bi bi-gear" aria-hidden="true"></i>Settings</h2>
+    <p class="page-heading-description">Manage your appearance and account security.</p>
+  </header>
 
-  <div class="row g-4 py-5 row-cols-1">
-
-    <div class="col d-flex align-items-start">
-      <div
-        class="icon-square text-bg-primary d-inline-flex align-items-center justify-content-center bg-gradient fs-4 rounded-3 me-5 ps-2 pe-2 border-bottom">
-        <i class="bi bi-palette" width="1em" height="1em"></i>
-      </div>
-      <div class="row row-cols-1 row-cols-lg-2 w-100">
-        <div>
-          <h4 class="fs-3 text-body-emphasis mb-4 col">Toggle Theme</h4>
-        </div>
-        <app-theme-selection class="col-auto me-auto"></app-theme-selection>
-      </div>
+  <section class="editor-panel" aria-labelledby="appearance-heading">
+    <div class="editor-panel-header">
+      <h3 id="appearance-heading" class="editor-panel-title">Appearance</h3>
+      <details class="admin-disclosure admin-disclosure--description">
+        <summary class="admin-panel-description">Choose how Shig looks on this device.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+        <div class="admin-disclosure-body"><p>Choose Light or Dark, or select Auto to follow your device’s appearance. Changes take effect immediately and are remembered in this browser.</p></div>
+      </details>
     </div>
-
-    <hr>
-
-    <div class="col d-flex align-items-start">
-      <div
-        class="icon-square text-bg-primary d-inline-flex align-items-center justify-content-center bg-gradient fs-4 rounded-3 me-5 ps-2 pe-2 border-bottom">
-        <i class="bi bi-key" width="1em" height="1em"></i>
-      </div>
-      <div class="row row-cols-1 row-cols-lg-2 w-100">
-        <div>
-          <h4 class="fs-3 text-body-emphasis mb-4">Change Password</h4>
-          <p>This form allows you to update your password securely.</p>
-        </div>
-        <app-update-password class="col-auto me-auto"></app-update-password>
-      </div>
+    <div class="editor-panel-body settings-preference-row">
+      <span class="settings-preference-label" id="appearance-theme-label">Theme</span>
+      <app-theme-selection aria-labelledby="appearance-theme-label"></app-theme-selection>
     </div>
+  </section>
 
-  </div>
+  <section class="editor-panel" aria-labelledby="password-heading">
+    <div class="editor-panel-header">
+      <h3 id="password-heading" class="editor-panel-title">Password</h3>
+      <details class="admin-disclosure admin-disclosure--description">
+        <summary class="admin-panel-description">Update the password for your account.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+        <div class="admin-disclosure-body"><p>Enter your current password, then choose and confirm a new password. Use at least 8 characters, including uppercase and lowercase letters, a number and a special character.</p></div>
+      </details>
+    </div>
+    <div class="editor-panel-body">
+      <app-update-password></app-update-password>
+    </div>
+  </section>
 </div>

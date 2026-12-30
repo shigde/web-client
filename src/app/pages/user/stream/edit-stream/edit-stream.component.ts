@@ -1,14 +1,8 @@
-import {Component, ViewChild} from '@angular/core';
+import {Component, DestroyRef, inject} from '@angular/core';
 import {ActivatedRoute, Router} from '@angular/router';
-import {
-  NgbDatepickerModule, NgbDateStruct,
-  NgbDropdownModule,
-  NgbTimepicker
-} from '@ng-bootstrap/ng-bootstrap';
 import {
   FormControl,
   FormGroup,
-  FormsModule,
   ReactiveFormsModule,
   Validators
 } from '@angular/forms';
@@ -27,24 +21,20 @@ import {catchError, filter, Observable, of, take, tap} from 'rxjs';
 import {AlertKind} from '../../../../entities/alert';
 import {v4 as uuidv4} from 'uuid';
 import {TimeService} from '../../../../providers/time.service';
+import {unicodeMaxLength} from '../../../../validators/text-length.validator';
+import {CharacterCountComponent} from '../../../../component/character-count/character-count.component';
 
 @Component({
   selector: 'app-edit-stream',
   standalone: true,
   imports: [
     ShigModule,
-    NgbTimepicker,
-    FormsModule,
-    NgbDropdownModule,
-    NgbDatepickerModule,
-    ReactiveFormsModule
+    ReactiveFormsModule,
+    CharacterCountComponent
   ],
-  templateUrl: './edit-stream.component.html',
-  styleUrl: './edit-stream.component.scss'
+  templateUrl: './edit-stream.component.html'
 })
 export class EditStreamComponent {
-  @ViewChild('timepicker') timepicker!: NgbTimepicker;
-
   public isEdit = false;
   public stream!: Stream;
   selectedGuestUuids: string[] | undefined;
@@ -52,16 +42,76 @@ export class EditStreamComponent {
   public publicContentEnabled = true;
 
   public streamUuid!: string;
-  public time = {hour: 13, minute: 30};
+  readonly scheduleTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   public isUploading = false;
   public progress = {upload: 0};
+  readonly defaultThumbnail = 'assets/images/default-banner-2.jpg';
+  selectedThumbnail: File | null = null;
+  thumbnailPreview: string | null = null;
+  thumbnailError = '';
+  thumbnailDragActive = false;
+  private dragDepth = 0;
+  private readonly destroyRef = inject(DestroyRef);
+
+  get thumbnailSource(): string {
+    const saved = this.streamForm.get('thumbnail')?.value;
+    return this.thumbnailPreview ?? (saved ? `/static/${saved}` : this.defaultThumbnail);
+  }
+
+  onThumbnailSelected(input: HTMLInputElement): void {
+    if (input.files?.length) this.selectThumbnail(input.files);
+    input.value = '';
+  }
+
+  onThumbnailDrag(event: DragEvent, entering: boolean): void {
+    event.preventDefault();
+    if (this.isUploading) return;
+    this.dragDepth = Math.max(0, this.dragDepth + (entering ? 1 : -1));
+    this.thumbnailDragActive = this.dragDepth > 0;
+  }
+
+  onThumbnailDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = this.isUploading ? 'none' : 'copy';
+  }
+
+  onThumbnailDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragDepth = 0;
+    this.thumbnailDragActive = false;
+    if (event.dataTransfer?.files.length) this.selectThumbnail(event.dataTransfer.files);
+  }
+
+  private selectThumbnail(files: FileList): void {
+    if (this.isUploading) return;
+    const file = files[0];
+    if (files.length !== 1 || !['image/png', 'image/jpeg', 'image/gif'].includes(file.type)) {
+      this.thumbnailError = 'Choose one PNG, JPEG or GIF image.';
+      return;
+    }
+    if (!file.size || file.size > 10 * 1024 * 1024) {
+      this.thumbnailError = 'Choose an image up to 10 MB that is not empty.';
+      return;
+    }
+    this.clearThumbnailSelection();
+    this.selectedThumbnail = file;
+    this.thumbnailPreview = URL.createObjectURL(file);
+  }
+
+  clearThumbnailSelection(): void {
+    if (this.thumbnailPreview) URL.revokeObjectURL(this.thumbnailPreview);
+    this.thumbnailPreview = null;
+    this.selectedThumbnail = null;
+    this.thumbnailError = '';
+  }
 
   public streamForm: FormGroup = new FormGroup({
-    title: new FormControl('', [Validators.minLength(4), Validators.required, Validators.maxLength(50)]),
+    title: new FormControl('', [Validators.minLength(4), Validators.required, unicodeMaxLength(120)]),
     thumbnail: new FormControl(''),
-    description: new FormControl('', [Validators.maxLength(250)]),
-    support: new FormControl('', [Validators.maxLength(150)]),
-    day: new FormControl(new Date(), [Validators.required]),
+    description: new FormControl('', [unicodeMaxLength(10000)]),
+    support: new FormControl('', [unicodeMaxLength(1000)]),
+    day: new FormControl('', [Validators.required, Validators.pattern(/^\d{4}-\d{2}-\d{2}$/)]),
+    time: new FormControl('', [Validators.required, Validators.pattern(/^([01]\d|2[0-3]):[0-5]\d$/)]),
     isRepeating: new FormControl(false),
     repeat: new FormControl(`${Weekday.MONDAY}`),
     isPublic: new FormControl(true),
@@ -87,6 +137,7 @@ export class EditStreamComponent {
     private readonly userService: UserService,
     private readonly alert: AlertService,
     activeRoute: ActivatedRoute) {
+    this.destroyRef.onDestroy(() => this.clearThumbnailSelection());
 
     this.session.getUser().pipe(take(1)).subscribe(user => {
       this.currentUser = user;
@@ -147,14 +198,10 @@ export class EditStreamComponent {
     this.streamForm.get('guest5')?.disable();
   }
 
-  save(fileInput: any) {
+  save() {
     if (this.streamForm.valid) {
       this.isUploading = true;
-      let fileBlob = null;
-      let files: File[] = fileInput.files;
-      if (files.length > 0) {
-        fileBlob = files[0];
-      }
+      const fileBlob = this.selectedThumbnail;
 
       // @ts-ignore
       const stream: Stream = {
@@ -181,8 +228,9 @@ export class EditStreamComponent {
         thumbnail: this.streamForm.get('thumbnail')?.value,
       };
 
-      const day: NgbDateStruct = this.streamForm.get('day')?.value;
-      stream.date = TimeService.buildDaytime(new Date(day.year, day.month - 1, day.day), this.time.hour, this.time.minute);
+      const [year, month, day] = this.streamForm.get('day')!.value.split('-').map(Number);
+      const [hour, minute] = this.streamForm.get('time')!.value.split(':').map(Number);
+      stream.date = new Date(year, month - 1, day, hour, minute);
 
       let save: Observable<ApiResponse<Stream> | null>;
       if (this.isEdit) {
@@ -220,8 +268,8 @@ export class EditStreamComponent {
             case 'maxlength':
               errorString += `\n  * The field ${key} has a max length of ${errors['maxlength']['requiredLength']} characters!`;
               break;
-            case 'ngbDate':
-              errorString += `\n  * The field ${key} must be a valid date (Ex: yyyy-mm-dd)`;
+            case 'pattern':
+              errorString += `\n  * The field ${key} must contain a valid ${key === 'time' ? 'time' : 'date'}.`;
               break;
             default:
               errorString += `\n  * The field ${key} has an error: ${errorName}`;
@@ -295,19 +343,8 @@ export class EditStreamComponent {
   }
 
   private setDayInForm(day: Date): void {
-    this.time.hour = day.getHours();
-    this.time.minute = day.getMinutes();
-
-    this.timepicker?.updateHour(`${day.getHours()}`)
-    this.timepicker?.updateMinute(`${day.getMinutes()}`)
-
-    let streamDay: NgbDateStruct = {
-      year: day.getFullYear(),
-      month: day.getMonth() + 1,
-      day: day.getDate()
-    };
-
-    this.streamForm.get('day')?.setValue(streamDay);
+    this.streamForm.get('day')?.setValue(TimeService.formatDateToString(day));
+    this.streamForm.get('time')?.setValue(`${String(day.getHours()).padStart(2, '0')}:${String(day.getMinutes()).padStart(2, '0')}`);
   }
 
   private handleSave(observer: Observable<ApiResponse<Stream> | null>) {

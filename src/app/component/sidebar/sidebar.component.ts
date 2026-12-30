@@ -18,8 +18,7 @@ export interface SidebarUser extends User {
     AsyncPipe,
     RouterLink
   ],
-  templateUrl: './sidebar.component.html',
-  styleUrl: './sidebar.component.scss'
+  templateUrl: './sidebar.component.html'
 })
 export class SidebarComponent {
   public user$?: Observable<SidebarUser>;

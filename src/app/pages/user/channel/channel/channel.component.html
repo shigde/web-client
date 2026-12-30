@@ -32,83 +32,161 @@
     </header>
   }
 
-  <ng-template #streamsSection>
-  <section class="channel-streams" aria-labelledby="channel-streams-title">
-    <div class="channel-section-heading">
-      <div class="d-flex align-items-center gap-2">
-        <h2 id="channel-streams-title">Streams</h2>
-        <span class="channel-count bg-body-tertiary border text-body-secondary">{{ streams.length }}</span>
-      </div>
-      <span class="text-body-secondary channel-section-caption">All streams from this channel</span>
+  <ng-template #previewCards let-items>
+    <div class="channel-content-grid">
+      @for (item of items; track item.uuid) {
+        <app-stream-preview-card [stream]="item"></app-stream-preview-card>
+      }
     </div>
-    @if (!hasStreams) {
-      <div class="channel-empty bg-body border rounded-2">
-        <i class="bi bi-camera-video text-body-secondary" aria-hidden="true"></i>
-        <h3>No streams yet</h3>
-        <p class="text-body-secondary mb-0">Streams will appear here when they are added to this channel.</p>
-      </div>
-    } @else {
-      <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 g-lg-4">
-        @for (stream of streams; track stream.uuid) {
-          <div class="col"><app-stream-preview-card [stream]="stream"></app-stream-preview-card></div>
-        }
-      </div>
-    }
-  </section>
   </ng-template>
 
-  <ng-template #replaysSection>
-    <section class="channel-streams" aria-labelledby="channel-replays-title">
-      <div class="channel-section-heading">
-        <div class="d-flex align-items-center gap-2">
-          <h2 id="channel-replays-title">Replays</h2>
-          <span class="channel-count bg-body-tertiary border text-body-secondary">{{ isOwner ? ownedReplays.length : replays.length }}</span>
-        </div>
-        <span class="text-body-secondary channel-section-caption">Watch past streams from this channel</span>
-      </div>
-      @if (isOwner) {
-        @if (!ownedReplaysLoaded) {
-          <p class="text-body-secondary" role="status">Loading your replays…</p>
-        } @else {
-          <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 g-lg-4">
-            @for (video of ownedReplays; track video.uuid) {
-              <div class="col">
-                <app-stream-preview-card [stream]="replayPreview(video)" [replayStatus]="video.status">
-                <div replay-controls class="d-flex align-items-start justify-content-between flex-wrap gap-3 border-top p-3 mt-auto">
-                  <app-replay-status class="flex-grow-1" [status]="video.status" [error]="video.error"></app-replay-status>
-                  <app-replay-actions [video]="video" (saved)="replayChanged()" (deleted)="replayChanged()"></app-replay-actions>
-                </div>
-                </app-stream-preview-card>
-              </div>
-            } @empty { <p class="text-body-secondary">No replays yet.</p> }
+  <ng-template #overviewSection>
+    <div class="channel-content">
+      @if (liveNow.length) {
+        <section class="channel-content-section" aria-labelledby="channel-live-heading">
+          <div class="channel-content-heading">
+            <h2 id="channel-live-heading">Live now</h2>
+            <button type="button" class="channel-view-all" (click)="onTabChange('streams')">View all streams<i class="bi bi-chevron-right" aria-hidden="true"></i></button>
           </div>
-        }
-      } @else if (!replaysLoaded) {
-        <p class="text-body-secondary" role="status">Loading replays…</p>
-      } @else if (replays.length === 0) {
+          <ng-container [ngTemplateOutlet]="previewCards" [ngTemplateOutletContext]="{$implicit: liveNow}"></ng-container>
+        </section>
+      }
+      @if (comingUp.length) {
+        <section class="channel-content-section" aria-labelledby="channel-upcoming-heading">
+          <div class="channel-content-heading">
+            <h2 id="channel-upcoming-heading">Coming up</h2>
+            <button type="button" class="channel-view-all" (click)="onTabChange('streams')">View all streams<i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+          </div>
+          <ng-container [ngTemplateOutlet]="previewCards" [ngTemplateOutletContext]="{$implicit: comingUp}"></ng-container>
+        </section>
+      }
+      @if (latestReplays.length) {
+        <section class="channel-content-section" aria-labelledby="channel-latest-replays-heading">
+          <div class="channel-content-heading">
+            <h2 id="channel-latest-replays-heading">Latest replays</h2>
+            <button type="button" class="channel-view-all" (click)="onTabChange('replays')">View all replays<i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+          </div>
+          <ng-container [ngTemplateOutlet]="previewCards" [ngTemplateOutletContext]="{$implicit: latestReplays}"></ng-container>
+        </section>
+      }
+      @if (!overviewLoaded) {
+        <p class="channel-content-status text-body-secondary" role="status">Loading channel content…</p>
+      } @else if (overviewFailed) {
+        <p class="channel-content-status text-body-secondary" role="status">Some channel content could not be loaded. Please try again later.</p>
+      } @else if (!liveNow.length && !comingUp.length && !latestReplays.length) {
         <div class="channel-empty bg-body border rounded-2">
-          <i class="bi bi-collection-play text-body-secondary" aria-hidden="true"></i>
-          <h3>No replays yet</h3>
-          <p class="text-body-secondary mb-0">Published replays will appear here.</p>
+          <i class="bi bi-camera-video text-body-secondary" aria-hidden="true"></i>
+          <h2>Nothing to watch yet</h2>
+          <p class="text-body-secondary mb-0">Upcoming streams and published replays will appear here.</p>
         </div>
-      } @else {
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 g-lg-4">
-          @for (replay of replays; track replay.uuid) {
-            <div class="col"><app-stream-preview-card [stream]="replay"></app-stream-preview-card></div>
+      }
+    </div>
+  </ng-template>
+
+  <ng-template #streamsSection>
+    <section class="channel-content" aria-label="Streams">
+      <div class="channel-content-toolbar" role="search" aria-label="Search streams">
+        <div class="channel-search">
+          <label for="channel-stream-search" class="visually-hidden">Search streams</label>
+          <i class="bi bi-search channel-search-icon" aria-hidden="true"></i>
+          <input id="channel-stream-search" #streamSearch type="search" class="form-control" placeholder="Search streams" maxlength="200" [value]="streamQuery" (input)="setStreamQuery(streamSearch.value)">
+          @if (streamQuery) {
+            <button type="button" class="channel-search-clear" aria-label="Clear stream search" (click)="setStreamQuery(''); streamSearch.focus()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
           }
         </div>
+      </div>
+      @if (!streamPage.loaded) {
+        <p class="channel-content-status text-body-secondary" role="status">Loading streams…</p>
+      } @else if (streamPage.error && !streamPage.items.length) {
+        <p class="channel-content-status text-body-secondary" role="status">Streams could not be loaded. Please try again later.</p>
+      } @else {
+        @let matchingStreams = streamPage.items;
+        @if (matchingStreams.length) {
+          <ng-container [ngTemplateOutlet]="previewCards" [ngTemplateOutletContext]="{$implicit: matchingStreams}"></ng-container>
+          @if (streamPage.error) { <p class="channel-content-status text-body-secondary" role="status">Could not load more streams. Please try again.</p> }
+          @if (streamPage.nextCursor) {
+            <div class="channel-load-more"><button type="button" class="btn btn-outline-secondary" [disabled]="streamPage.loading" (click)="streamPage.more()">{{ streamPage.loading ? 'Loading…' : 'Load more' }}</button></div>
+          }
+        } @else {
+          <div class="channel-empty bg-body border rounded-2">
+            <i class="bi bi-camera-video text-body-secondary" aria-hidden="true"></i>
+            <h2>{{ streamQuery.trim() ? 'No matching streams' : 'No upcoming streams' }}</h2>
+            <p class="text-body-secondary mb-0">{{ streamQuery.trim() ? 'Try another search.' : 'Live and scheduled streams will appear here.' }}</p>
+          </div>
+        }
       }
     </section>
   </ng-template>
 
-  <ul ngbNav #channelNav="ngbNav" [(activeId)]="activeTab" class="channel-tabs" aria-label="Channel sections">
+  <ng-template #replaysSection>
+    <section class="channel-content" aria-label="Replays">
+      <div class="channel-content-toolbar" role="search" aria-label="Search replays">
+        <div class="channel-search">
+          <label for="channel-replay-search" class="visually-hidden">Search replays</label>
+          <i class="bi bi-search channel-search-icon" aria-hidden="true"></i>
+          <input id="channel-replay-search" #replaySearch type="search" class="form-control" placeholder="Search replays" maxlength="200" [value]="replayQuery" (input)="setReplayQuery(replaySearch.value)">
+          @if (replayQuery) {
+            <button type="button" class="channel-search-clear" aria-label="Clear replay search" (click)="setReplayQuery(''); replaySearch.focus()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          }
+        </div>
+      </div>
+      @if (!archivePage.loaded) {
+        <p class="channel-content-status text-body-secondary" role="status">Loading replays…</p>
+      } @else if (archivePage.error && !archivePage.items.length) {
+        <p class="channel-content-status text-body-secondary" role="status">Replays could not be loaded. Please try again later.</p>
+      } @else {
+        @let matchingReplays = archivePage.items;
+        @if (matchingReplays.length) {
+          @if (isOwner) {
+            <div class="channel-content-grid">
+              @for (video of ownedReplayPage.items; track video.uuid) {
+                <app-stream-preview-card [stream]="replayPreview(video)" [replayStatus]="video.status">
+                  <div replay-controls class="d-flex align-items-start justify-content-between flex-wrap gap-3 border-top p-3 mt-auto">
+                    <div class="channel-replay-state">
+                      <app-replay-status [status]="video.status" [error]="video.error"></app-replay-status>
+                      <span class="text-body-secondary channel-publication-state">{{ video.publishedAt ? 'Published' : 'Unpublished' }}</span>
+                    </div>
+                    <app-replay-actions [video]="video" (saved)="replayChanged()" (deleted)="replayChanged()"></app-replay-actions>
+                  </div>
+                </app-stream-preview-card>
+              }
+            </div>
+          } @else {
+            <ng-container [ngTemplateOutlet]="previewCards" [ngTemplateOutletContext]="{$implicit: publicReplayPage.items}"></ng-container>
+          }
+          @if (archivePage.error) { <p class="channel-content-status text-body-secondary" role="status">Could not load more replays. Please try again.</p> }
+          @if (archivePage.nextCursor) {
+            <div class="channel-load-more"><button type="button" class="btn btn-outline-secondary" [disabled]="archivePage.loading" (click)="archivePage.more()">{{ archivePage.loading ? 'Loading…' : 'Load more' }}</button></div>
+          }
+        } @else {
+          <div class="channel-empty bg-body border rounded-2">
+            <i class="bi bi-collection-play text-body-secondary" aria-hidden="true"></i>
+            <h2>{{ replayQuery.trim() ? 'No matching replays' : 'No replays yet' }}</h2>
+            <p class="text-body-secondary mb-0">{{ replayQuery.trim() ? 'Try another search.' : (isOwner ? 'Your recordings will appear here.' : 'Published replays will appear here.') }}</p>
+          </div>
+        }
+      }
+    </section>
+  </ng-template>
+
+  <ng-template #managedStreamList let-items>
+    <ul class="channel-managed-streams">
+      @for (stream of items; track stream.uuid) {
+        <li class="channel-owner-row">
+          <div class="channel-managed-stream-info">
+            <div class="channel-managed-stream-title"><strong>{{ stream.title }}</strong>@if (stream.isLive && !stream.end_time) { <span class="badge text-bg-danger">Live</span> }</div>
+            <p class="channel-managed-stream-date">Scheduled: {{ stream.date | date:'dd.MM.yyyy · HH:mm' }}</p>
+          </div>
+          <button type="button" class="btn btn-outline-primary" (click)="openLobby(stream)">Open lobby</button>
+        </li>
+      }
+    </ul>
+  </ng-template>
+
+  <ul ngbNav #channelNav="ngbNav" [(activeId)]="activeTab" (activeIdChange)="onTabChange($event)" class="channel-tabs" aria-label="Channel sections">
     <li [ngbNavItem]="'overview'">
       <button ngbNavLink><i class="bi bi-grid" aria-hidden="true"></i>Overview</button>
-      <ng-template ngbNavContent>
-        <ng-container [ngTemplateOutlet]="streamsSection"></ng-container>
-        <hr class="my-4">
-        <ng-container [ngTemplateOutlet]="replaysSection"></ng-container>
-      </ng-template>
+      <ng-template ngbNavContent><ng-container [ngTemplateOutlet]="overviewSection"></ng-container></ng-template>
     </li>
     <li [ngbNavItem]="'streams'">
       <button ngbNavLink><i class="bi bi-broadcast" aria-hidden="true"></i>Streams</button>
@@ -124,62 +202,166 @@
         <ng-template ngbNavContent>
           <section class="channel-owner-panel" aria-label="Stream dashboard">
             @if (streamingPermissionNotice && streamingPolicy && !streamingPolicy.canStream) {
-              <div class="alert alert-warning" role="status">You need streaming permission to create a stream or enter your own lobby. Check the status below and request approval if available.</div>
+              <div class="alert alert-warning" role="status">You need streaming permission to create a stream or enter your own lobby. Open Streaming settings to check your status and request approval if available.</div>
             }
-            @if (streamingPolicy; as policy) {
-              <section class="channel-replay-settings" aria-labelledby="channel-streaming-policy-heading">
-                <h3 id="channel-streaming-policy-heading"><i class="bi bi-shield-lock" aria-hidden="true"></i>Streaming permission</h3>
-                @if (policy.canStream) {
-                  @if (policy.channelStatus === 'allowed') {
-                    <p class="text-success mb-0">Your channel has an individual streaming permission.</p>
-                  } @else if (policy.channelStatus === 'admin') {
-                    <p class="text-success mb-0">Administrator accounts can always publish streams.</p>
-                  } @else {
-                    <p class="text-success mb-0">Streaming is allowed by the server default.</p>
-                  }
-                } @else if (policy.channelStatus === 'blocked') {
-                  <p class="text-body-secondary mb-0">This channel is blocked from streaming by the server administrator.</p>
-                } @else if (policy.mode === 'locked') {
-                  <p class="text-body-secondary mb-0">Streaming is currently disabled for this channel by the server administrator.</p>
-                } @else if (policy.channelStatus === 'requested') {
-                  <p class="text-body-secondary mb-0">Your request is waiting for administrator approval.</p>
-                } @else {
-                  <p class="text-body-secondary">The server requires administrator approval before your channel can publish streams.</p>
-                  <button class="btn btn-outline-primary" type="button" [disabled]="streamingRequestPending" (click)="requestStreaming()">{{ streamingRequestPending ? 'Request sent' : 'Request permission' }}</button>
-                }
-              </section>
-            }
-            <section class="channel-replay-settings" aria-labelledby="channel-replay-settings-heading">
-              <h3 id="channel-replay-settings-heading"><i class="bi bi-sliders" aria-hidden="true"></i>Replay Settings</h3>
-              <label class="form-check form-switch d-flex align-items-center justify-content-between gap-3 ps-0 mb-0">
-                <span class="form-check-label">Always record when going live</span>
-                <input #replayDefault class="form-check-input ms-0 mt-0 flex-shrink-0" type="checkbox" role="switch"
-                       [checked]="recordReplaysByDefault" (change)="setReplayDefault(replayDefault.checked)">
-              </label>
-            </section>
-            <section class="channel-dashboard-devices" aria-labelledby="channel-dashboard-devices-heading">
-              <h3 id="channel-dashboard-devices-heading"><i class="bi bi-camera-video" aria-hidden="true"></i>Devices</h3>
-              <shig-device-management></shig-device-management>
-            </section>
-            <section class="channel-dashboard-streams" aria-labelledby="channel-dashboard-streams-heading">
-              <h3 id="channel-dashboard-streams-heading"><i class="bi bi-broadcast" aria-hidden="true"></i>Stream overview</h3>
-              <p class="text-body-secondary mb-0">{{ streams.length }} streams in your channel</p>
-              @if (streams.length) {
-                <ul class="list-unstyled mb-0">
-                  @for (stream of streams; track stream.uuid) {
-                    <li class="channel-owner-row">
-                      <div>
-                        <strong>{{ stream.title }}</strong>
-                        <div class="text-body-secondary">Scheduled: {{ stream.date | date:'dd.MM.yyyy · HH:mm' }}</div>
-                      </div>
-                      <button type="button" class="btn btn-outline-primary" (click)="openLobby(stream)">Open lobby</button>
-                    </li>
+            <div class="channel-dashboard-layout">
+              <nav class="channel-dashboard-sidebar" aria-label="Dashboard sections">
+                <ul class="channel-dashboard-menu">
+                  @for (section of dashboardSections; track section.id) {
+                    <li><button type="button" [class.active]="dashboardSection === section.id"
+                                [attr.aria-current]="dashboardSection === section.id ? 'true' : null"
+                                aria-controls="channel-dashboard-content" (click)="selectDashboardSection(section.id)">
+                      <i [class]="'bi ' + section.icon" aria-hidden="true"></i><span>{{ section.label }}</span>
+                    </button></li>
                   }
                 </ul>
-              } @else {
-                <p class="text-body-secondary mt-3 mb-0">No streams yet.</p>
-              }
+              </nav>
+              <div class="channel-dashboard-mobile">
+                <label for="channel-dashboard-section" class="channel-dashboard-select-label">Dashboard section</label>
+                <select id="channel-dashboard-section" #dashboardSelect class="form-select" [value]="dashboardSection"
+                        aria-controls="channel-dashboard-content" (change)="selectDashboardSection(dashboardSelect.value)">
+                  @for (section of dashboardSections; track section.id) {
+                    <option [value]="section.id">{{ section.label }}</option>
+                  }
+                </select>
+              </div>
+              <div id="channel-dashboard-content" class="channel-dashboard-content">
+                @switch (dashboardSection) {
+                  @case ('settings') {
+                    <div class="channel-dashboard-settings">
+            @if (streamingPolicy; as policy) {
+              <section class="editor-panel" aria-labelledby="channel-streaming-policy-heading">
+                <div class="editor-panel-header">
+                  <div class="channel-dashboard-heading">
+                    <h3 id="channel-streaming-policy-heading" class="editor-panel-title">Streaming permission</h3>
+                    <span class="admin-state" [class.admin-state--positive]="policy.canStream"
+                          [class.admin-state--requested]="!policy.canStream && policy.mode === 'request' && policy.channelStatus === 'requested'" role="status">{{ policy.canStream ? 'Allowed' : policy.channelStatus === 'blocked' ? 'Blocked' : policy.mode === 'locked' ? 'Locked' : policy.channelStatus === 'requested' ? 'Requested' : 'Approval required' }}</span>
+                  </div>
+                  <p class="admin-panel-description">Access to livestreaming on this channel.</p>
+                </div>
+                <div class="editor-panel-body">
+                  @if (policy.canStream) {
+                    @if (policy.channelStatus === 'allowed') {
+                      <p class="channel-dashboard-description">Your channel has administrator approval to livestream.</p>
+                    } @else if (policy.channelStatus === 'admin') {
+                      <p class="channel-dashboard-description">Administrator accounts can always publish streams.</p>
+                    } @else {
+                      <p class="channel-dashboard-description">Streaming is allowed by the server default.</p>
+                    }
+                  } @else if (policy.channelStatus === 'blocked') {
+                    <p class="channel-dashboard-description">This channel is blocked from streaming by the server administrator.</p>
+                  } @else if (policy.mode === 'locked') {
+                    <p class="channel-dashboard-description">Streaming is currently disabled by the server administrator.</p>
+                  } @else if (policy.channelStatus === 'requested') {
+                    <p class="channel-dashboard-description">Your request is waiting for administrator approval.</p>
+                  } @else {
+                    <p class="channel-dashboard-description">Request administrator approval to enable livestreaming on your channel.</p>
+                    <div class="channel-dashboard-actions">
+                      <button class="btn btn-outline-primary" type="button" [disabled]="streamingRequestPending" (click)="requestStreaming()">{{ streamingRequestPending ? 'Sending…' : 'Request permission' }}</button>
+                    </div>
+                  }
+                </div>
+              </section>
+            }
+                    @if (!streamingPolicy) {
+                      <section class="editor-panel" aria-labelledby="channel-streaming-policy-heading">
+                        <div class="editor-panel-header">
+                          <h3 id="channel-streaming-policy-heading" class="editor-panel-title">Streaming permission</h3>
+                          <p class="admin-panel-description">Access to livestreaming on this channel.</p>
+                        </div>
+                        <div class="editor-panel-body"><p class="channel-dashboard-description" role="status">{{ streamingPolicyPending ? 'Loading streaming permission…' : 'Streaming permission is currently unavailable.' }}</p></div>
+                      </section>
+                    }
+            <section class="editor-panel" aria-labelledby="channel-replay-settings-heading">
+              <div class="editor-panel-header">
+                <h3 id="channel-replay-settings-heading" class="editor-panel-title">Recording</h3>
+                <details class="admin-disclosure admin-disclosure--description">
+                  <summary class="admin-panel-description">Choose your default recording preference.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+                  <div class="admin-disclosure-body"><p>When enabled, recording is selected by default when you go live. You can change the selection before starting. This preference is remembered in this browser.</p></div>
+                </details>
+              </div>
+              <div class="editor-panel-body">
+                <label class="channel-setting-row form-switch">
+                  <span>Always record when going live</span>
+                  <input #replayDefault class="form-check-input" type="checkbox" role="switch"
+                         [checked]="recordReplaysByDefault" (change)="setReplayDefault(replayDefault.checked)">
+                </label>
+              </div>
             </section>
+            <section class="editor-panel" aria-labelledby="channel-dashboard-devices-heading">
+              <div class="editor-panel-header">
+                <h3 id="channel-dashboard-devices-heading" class="editor-panel-title">Stream devices</h3>
+                <details class="admin-disclosure admin-disclosure--description">
+                  <summary class="admin-panel-description">Manage devices you can reuse across your streams.<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+                  <div class="admin-disclosure-body"><p>Add and manage your phones, tablets or other internet-connected devices here. You can reuse them across your streams and manage them in the lobby as well. In a stream’s lobby, generate a QR code and scan it on the device to sign in and join that stream.</p></div>
+                </details>
+              </div>
+              <div class="editor-panel-body"><shig-device-management></shig-device-management></div>
+            </section>
+                    </div>
+                  }
+                  @case ('streams') {
+            <section class="editor-panel" aria-labelledby="channel-dashboard-streams-heading">
+              <div class="editor-panel-header">
+                <h3 id="channel-dashboard-streams-heading" class="editor-panel-title">Manage streams</h3>
+                <p class="admin-panel-description">Open your lobby and manage scheduled or past streams.</p>
+              </div>
+              <div class="editor-panel-body">
+                <div class="channel-content-toolbar" role="search" aria-label="Search your streams">
+                  <div class="channel-search">
+                    <label for="channel-managed-search" class="visually-hidden">Search your streams</label>
+                    <i class="bi bi-search channel-search-icon" aria-hidden="true"></i>
+                    <input id="channel-managed-search" #managedSearch type="search" class="form-control" placeholder="Search your streams" maxlength="200" [value]="dashboardQuery" (input)="setDashboardQuery(managedSearch.value)">
+                    @if (dashboardQuery) {
+                      <button type="button" class="channel-search-clear" aria-label="Clear stream search" (click)="setDashboardQuery(''); managedSearch.focus()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                    }
+                  </div>
+                </div>
+                @if (!managedStreamPage.loaded) {
+                  <p class="channel-dashboard-description" role="status">Loading streams…</p>
+                } @else if (managedStreamPage.error && !managedStreamPage.items.length) {
+                  <p class="channel-dashboard-description" role="status">Streams could not be loaded.</p>
+                  <div class="channel-dashboard-actions"><button type="button" class="btn btn-outline-secondary" (click)="managedStreamPage.reset()">Try again</button></div>
+                } @else {
+                  @if (managedStreamPage.items.length) {
+                    <ng-container [ngTemplateOutlet]="managedStreamList" [ngTemplateOutletContext]="{$implicit: managedStreamPage.items}"></ng-container>
+                  } @else {
+                    <p class="channel-dashboard-description">{{ dashboardQuery.trim() ? 'No matching live or upcoming streams.' : 'No live or upcoming streams.' }}</p>
+                  }
+                  @if (managedStreamPage.error) { <p class="channel-content-status text-body-secondary" role="status">Could not load more streams. Please try again.</p> }
+                  @if (managedStreamPage.nextCursor) {
+                    <div class="channel-load-more"><button type="button" class="btn btn-outline-secondary" [disabled]="managedStreamPage.loading" (click)="managedStreamPage.more()">{{ managedStreamPage.loading ? 'Loading…' : 'Load more' }}</button></div>
+                  }
+                }
+                <details class="admin-disclosure channel-past-streams" #pastStreams [open]="pastStreamsExpanded" (toggle)="onPastStreamsToggle(pastStreams.open)">
+                  <summary>Past streams<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+                  <div class="channel-past-stream-list">
+                    @if (pastStreamsExpanded) {
+                      @if (!pastStreamPage.loaded) {
+                        <p class="channel-dashboard-description" role="status">Loading past streams…</p>
+                      } @else if (pastStreamPage.error && !pastStreamPage.items.length) {
+                        <p class="channel-dashboard-description" role="status">Past streams could not be loaded.</p>
+                        <div class="channel-dashboard-actions"><button type="button" class="btn btn-outline-secondary" (click)="pastStreamPage.reset()">Try again</button></div>
+                      } @else {
+                        @if (pastStreamPage.items.length) {
+                          <ng-container [ngTemplateOutlet]="managedStreamList" [ngTemplateOutletContext]="{$implicit: pastStreamPage.items}"></ng-container>
+                        } @else {
+                          <p class="channel-dashboard-description">{{ dashboardQuery.trim() ? 'No matching past streams.' : 'No past streams.' }}</p>
+                        }
+                        @if (pastStreamPage.error) { <p class="channel-content-status text-body-secondary" role="status">Could not load more past streams. Please try again.</p> }
+                        @if (pastStreamPage.nextCursor) {
+                          <div class="channel-load-more"><button type="button" class="btn btn-outline-secondary" [disabled]="pastStreamPage.loading" (click)="pastStreamPage.more()">{{ pastStreamPage.loading ? 'Loading…' : 'Load more' }}</button></div>
+                        }
+                      }
+                    }
+                  </div>
+                </details>
+              </div>
+            </section>
+                  }
+                }
+              </div>
+            </div>
           </section>
         </ng-template>
       </li>

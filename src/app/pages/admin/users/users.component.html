@@ -1,96 +1,114 @@
-<div class="container px-4 py-5">
-  <p class="text-body-secondary mb-1">Admin</p>
-  <h2 class="border-bottom pb-3">Users</h2>
-  <p>Manage accounts, registration dates and channels. Block user disables the account; Block channel disables streaming and unpublishes that channel’s public content while leaving the account active. Individual streaming permissions are shown separately below.</p>
-  <form class="d-flex flex-wrap gap-2 my-4" (ngSubmit)="find()">
-    <label for="user-search" class="visually-hidden">Search by account, email or channel</label>
-    <input id="user-search" name="search" class="form-control w-auto flex-grow-1" type="search" maxlength="200" placeholder="Search by account, email or channel" [(ngModel)]="search" [disabled]="saving">
+<div class="admin-page">
+  <header class="admin-page-header"><div class="page-heading"><h1><i class="bi bi-people" aria-hidden="true"></i>Users</h1>
+  <p class="page-heading-description">Manage users, channels and streaming permissions.</p></div></header>
+  <div class="admin-statistics" aria-label="User statistics">
+    <div class="admin-statistic" role="status">
+      <span>Users on this page</span>
+      <strong>{{ loading ? '…' : error ? '—' : users.length }}</strong>
+    </div>
+    <div class="admin-statistic" role="status">
+      <span>Active users</span>
+      <strong>{{ loading ? '…' : error ? '—' : activeTotal ?? '—' }}</strong>
+    </div>
+  </div>
+  <section class="admin-group admin-search-group" aria-label="Search users">
+  <form class="admin-search" (ngSubmit)="find()">
+    <label for="user-search" class="visually-hidden">Search by user, email or channel</label>
+    <input id="user-search" name="search" class="form-control" type="search" maxlength="200" placeholder="Search by user, email or channel" [(ngModel)]="search" [disabled]="saving">
     <button class="btn btn-outline-primary" [disabled]="loading || saving">Search / Refresh</button>
   </form>
-  @if (error) { <div class="alert alert-danger" role="alert">{{ error }}</div> }
-  @if (message) { <div class="alert alert-success" role="status">{{ message }}</div> }
+  </section>
+
+  <ng-template #decision>
+    <div class="modal-header"><h2 id="admin-decision-title" class="modal-title fs-5">Confirm change</h2></div>
+    <div class="modal-body">
   @if (pending; as user) {
-    <div class="alert alert-warning" role="region" aria-label="Confirm account status change">
+    <div class="admin-decision" role="region" aria-label="Confirm user status change">
       <p><strong>{{ user.active ? 'Block user' : 'Activate user' }} {{ user.name }}?</strong>
         {{ user.active ? 'Authenticated access will be denied, including requests using an existing login.' : 'This allows the account to sign in, including accounts awaiting email verification.' }}</p>
       <button type="button" class="btn me-2" [class.btn-danger]="user.active" [class.btn-success]="!user.active" [disabled]="saving" (click)="confirm()">{{ saving ? 'Saving…' : 'Confirm' }}</button>
-      <button type="button" class="btn btn-light text-dark border-secondary" [disabled]="saving" (click)="pending = null">Cancel</button>
+      <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="cancelDecision()">Cancel</button>
     </div>
   }
   @if (pendingRole; as user) {
-    <div class="alert alert-warning" role="region" aria-label="Confirm role change">
+    <div class="admin-decision" role="region" aria-label="Confirm role change">
       <p><strong>{{ user.role === Role.ADMIN ? 'Remove admin rights from' : 'Grant admin rights to' }} {{ user.name }}?</strong>
         {{ user.role === Role.ADMIN ? 'The account will become a regular User and lose access to admin functions.' : 'The account will be able to manage users and access monitoring.' }}</p>
       <button type="button" class="btn btn-danger me-2" [disabled]="saving" (click)="confirmRole()">{{ saving ? 'Saving…' : 'Confirm' }}</button>
-      <button type="button" class="btn btn-light text-dark border-secondary" [disabled]="saving" (click)="pendingRole = null">Cancel</button>
+      <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="cancelDecision()">Cancel</button>
     </div>
   }
-  @if (loading) { <p role="status">Loading accounts…</p> }
+    </div>
+  </ng-template>
+  <section class="admin-panel admin-panel--adaptive" aria-label="Users table">
+  @if (loading) { <p class="admin-empty" role="status">Loading users…</p> }
   @else {
-    <p class="text-body-secondary">{{ total }} accounts{{ appliedSearch ? ' matching your search' : '' }}</p>
-    <div class="table-responsive">
-      <table class="table align-middle">
-        <caption>Accounts ordered by registration date, newest first. Dates use your local timezone.</caption>
-        <thead><tr><th scope="col">Account</th><th scope="col">Channel</th><th scope="col">Registered</th><th scope="col">Verified</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-        <tbody>
+    <div class="admin-table-container">
+      <table class="admin-table admin-table--responsive" role="table">
+        <caption>Users ordered by registration date, newest first. Dates use your local timezone.</caption>
+        <thead role="rowgroup"><tr role="row"><th scope="col">User</th><th scope="col">Channel</th><th scope="col">Registered</th><th scope="col">Verified</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+        <tbody role="rowgroup">
           @for (user of users; track user.uuid) {
-            <tr>
-              <td><strong>{{ user.name }}</strong><div class="small text-body-secondary">{{ user.email }}</div></td>
-              <td>@if (user.channel_uuid) { <a [routerLink]="['/channel', user.channel_uuid]">{{ user.channel_name || 'Unnamed channel' }}</a> } @else { <span class="text-body-secondary">No channel</span> }</td>
-              <td class="text-nowrap">{{ user.created_at | date:'medium' }}</td>
-              <td><span class="badge" [class.text-bg-success]="user.verified" [class.text-bg-secondary]="!user.verified">{{ user.verified ? 'Yes' : 'No' }}</span></td>
-              <td><span class="badge" [class.text-bg-primary]="user.role === Role.ADMIN" [class.text-bg-secondary]="user.role !== Role.ADMIN">{{ roleName(user.role) }}</span></td>
-              <td><span class="badge" [class.text-bg-success]="user.active" [class.text-bg-secondary]="!user.active">{{ user.active ? 'Active' : 'Inactive' }}</span></td>
-              <td>
-                @if (user.uuid === currentUuid) { <span class="small text-body-secondary">Your account</span> }
-                @else { <button type="button" class="btn btn-sm" [class.btn-outline-danger]="user.active" [class.btn-outline-success]="!user.active" [disabled]="saving || pending !== null || pendingRole !== null" (click)="pending = user; message = ''">{{ user.active ? 'Block user' : 'Activate user' }}</button>
-                  @if (user.role === Role.ADMIN || user.role === Role.USER) {
-                    <button type="button" class="btn btn-sm btn-outline-primary ms-2" [disabled]="saving || pending !== null || pendingRole !== null" (click)="pendingRole = user; message = ''">{{ user.role === Role.ADMIN ? 'Make User' : 'Make Admin' }}</button>
-                  }
+            <tr role="row">
+              <td role="cell" data-label="User" class="admin-identity admin-table-primary"><strong>{{ user.name }}</strong><div class="small text-body-secondary">{{ user.email }}</div></td>
+              <td role="cell" data-label="Channel" class="admin-table-wide">@if (user.channel_uuid) { <a [routerLink]="['/channel', user.channel_uuid]">{{ user.channel_name || 'Unnamed channel' }}</a> } @else { <span class="text-body-secondary">No channel</span> }</td>
+              <td role="cell" data-label="Registered" class="admin-table-wide">{{ user.created_at | date:'medium' }}</td>
+              <td role="cell" data-label="Verified"><span class="badge" [class.text-bg-success]="user.verified" [class.text-bg-secondary]="!user.verified">{{ user.verified ? 'Yes' : 'No' }}</span></td>
+              <td role="cell" data-label="Role"><span class="badge" [class.text-bg-primary]="user.role === Role.ADMIN" [class.text-bg-secondary]="user.role !== Role.ADMIN">{{ roleName(user.role) }}</span></td>
+              <td role="cell" data-label="Status">
+                <span class="badge" [class.text-bg-success]="user.active" [class.text-bg-secondary]="!user.active">{{ user.active ? 'Active' : 'Inactive' }}</span>
+                @if (user.streaming_status === 'requested') {
+                  <span class="admin-request-status badge text-bg-warning" title="Streaming request pending" aria-label="Streaming request pending">Requested</span>
                 }
-                @if (user.channel_uuid && user.role !== Role.ADMIN) {
-                  @if (user.streaming_status === 'blocked') {
-                    <button type="button" class="btn btn-sm btn-outline-secondary ms-2" [disabled]="saving" (click)="setStreaming(user, 'inherited')">Unblock channel</button>
-                  } @else {
-                    <button type="button" class="btn btn-sm btn-outline-danger ms-2" [disabled]="saving" (click)="setStreaming(user, 'blocked')">Block channel</button>
-                  }
-                  <div class="mt-2">
-                    @if (!streamingPolicyLoaded) {
-                      <span class="small text-body-secondary">Loading server streaming policy…</span>
-                    } @else if (!streamingMode) {
-                      <span class="small text-body-secondary">Streaming policy unavailable</span>
-                    } @else if (streamingMode === 'locked') {
-                      <span class="small text-body-secondary">Streaming: Not allowed (server locked)</span>
-                    } @else if (user.streaming_status === 'blocked') {
-                      <div class="small text-body-secondary mb-1">Channel: Blocked</div>
-                    } @else if (streamingMode === 'open') {
-                      <div class="small text-body-secondary mb-1">Streaming permission: Allowed by server default</div>
-                    } @else {
-                      <div class="small text-body-secondary mb-1">Streaming permission: {{ user.streaming_status === 'requested' ? 'Requested' : user.streaming_status === 'allowed' ? 'Granted' : 'Not granted' }}</div>
-                      @if (user.streaming_status === 'requested') { <span class="badge text-bg-warning me-2">Request pending</span> }
-                      <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="'Streaming permission for ' + user.name">
-                        @if (user.streaming_status !== 'allowed') {
-                          <button type="button" class="btn btn-outline-success" [disabled]="saving" (click)="setStreaming(user, 'allowed')">Grant permission</button>
-                        } @else {
-                          <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="setStreaming(user, 'inherited')">Remove permission</button>
-                        }
-                        @if (user.streaming_status === 'requested') {
-                          <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="setStreaming(user, 'inherited')">Deny request</button>
-                        }
-                      </div>
+              </td>
+              <td role="cell" data-label="Actions" class="admin-table-actions">
+                @if (user.uuid === currentUuid && (!user.channel_uuid || user.role === Role.ADMIN)) {
+                  <span class="small text-body-secondary">You</span>
+                } @else {
+                <div ngbDropdown container="body" [placement]="['bottom-end', 'top-end']" [popperOptions]="menuPopperOptions" class="admin-action-dropdown">
+                  <button type="button" class="btn btn-sm btn-outline-secondary admin-menu-toggle" ngbDropdownToggle [attr.aria-label]="(user.streaming_status === 'requested' ? 'Review streaming request from ' : 'Actions for ') + user.name" [title]="user.streaming_status === 'requested' ? 'Review streaming request' : 'User actions'">{{ user.streaming_status === 'requested' ? 'Review' : 'Actions' }}<i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                  <div ngbDropdownMenu class="admin-popup-actions" [attr.aria-label]="'Actions for ' + user.name">
+                    <div class="admin-popup-header"><p class="admin-popup-user">{{ user.name }}</p></div>
+                    <div class="admin-popup-groups">
+                    @if (user.uuid !== currentUuid) {
+                      <section class="admin-popup-section" aria-label="User actions">
+                      <h3 class="admin-popup-title admin-popup-title--state"><span>User</span><span class="admin-popup-state" [class.admin-popup-state--positive]="user.active">{{ user.active ? 'Active' : 'Blocked' }}</span></h3>
+                      <button type="button" ngbDropdownItem [class.text-danger]="user.active" [disabled]="saving || pending !== null || pendingRole !== null" (click)="ask(user, 'active')"><i class="bi bi-person" aria-hidden="true"></i><span>{{ user.active ? 'Block user' : 'Activate user' }}</span></button>
+                      @if (user.role === Role.ADMIN || user.role === Role.USER) {
+                        <button type="button" ngbDropdownItem [disabled]="saving || pending !== null || pendingRole !== null" (click)="ask(user, 'role')"><i class="bi bi-person-gear" aria-hidden="true"></i><span>{{ user.role === Role.ADMIN ? 'Make user' : 'Make admin' }}</span></button>
+                      }
+                      </section>
                     }
+                    @if (user.channel_uuid && user.role !== Role.ADMIN) {
+                      <section class="admin-popup-section" aria-label="Channel actions">
+                      <h3 class="admin-popup-title admin-popup-title--state"><span>Channel</span><span class="admin-popup-state" [class.admin-popup-state--positive]="user.streaming_status !== 'blocked'">{{ user.streaming_status === 'blocked' ? 'Blocked' : 'Active' }}</span></h3>
+                      <button type="button" ngbDropdownItem [class.text-danger]="user.streaming_status !== 'blocked'" [disabled]="saving" (click)="setStreaming(user, user.streaming_status === 'blocked' ? 'inherited' : 'blocked')"><i class="bi bi-camera-video" aria-hidden="true"></i><span>{{ user.streaming_status === 'blocked' ? 'Unblock channel' : 'Block channel' }}</span></button>
+                      </section>
+                      <section class="admin-popup-section" aria-label="Streaming permission">
+                      <h3 class="admin-popup-title admin-popup-title--state"><span>Streaming permission</span><span class="admin-popup-state" [class.admin-popup-state--positive]="streamingPolicyLoaded && user.streaming_status !== 'blocked' && (streamingMode === 'open' || (streamingMode === 'request' && user.streaming_status === 'allowed'))" [class.admin-popup-state--requested]="streamingPolicyLoaded && streamingMode === 'request' && user.streaming_status === 'requested'">{{ streamingPermissionLabel(user) }}</span></h3>
+                      @if (streamingPolicyLoaded && streamingMode === 'request' && user.streaming_status !== 'blocked') {
+                        <button type="button" ngbDropdownItem [disabled]="saving" (click)="setStreaming(user, user.streaming_status === 'allowed' ? 'inherited' : 'allowed')"><i class="bi bi-broadcast" aria-hidden="true"></i><span>{{ user.streaming_status === 'allowed' ? 'Revoke permission' : 'Allow streaming' }}</span></button>
+                        @if (user.streaming_status === 'requested') {
+                          <button type="button" ngbDropdownItem [disabled]="saving" (click)="setStreaming(user, 'inherited')"><i class="bi bi-x-circle" aria-hidden="true"></i><span>Decline request</span></button>
+                        }
+                      }
+                      </section>
+                    }
+                    </div>
                   </div>
+                </div>
                 }
               </td>
             </tr>
-          } @empty { <tr><td colspan="7">No accounts found.</td></tr> }
+          } @empty { <tr role="row"><td role="cell" colspan="7" class="admin-table-empty">No users found.</td></tr> }
         </tbody>
       </table>
     </div>
-    <nav class="d-flex align-items-center gap-3" aria-label="Account pages">
+    <nav class="admin-pagination" aria-label="User pages">
       <button type="button" class="btn btn-outline-secondary" [disabled]="offset === 0 || saving" (click)="go(offset - pageSize)">Previous</button>
       <span>Page {{ offset / pageSize + 1 }}</span>
       <button type="button" class="btn btn-outline-secondary" [disabled]="offset + pageSize >= total || saving" (click)="go(offset + pageSize)">Next</button>
     </nav>
   }
+  </section>
 </div>

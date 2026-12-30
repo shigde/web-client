@@ -1,6 +1,10 @@
-import {Component, DestroyRef, inject} from '@angular/core';
+import {Component, DestroyRef, inject, TemplateRef, ViewChild} from '@angular/core';
+import {AlertService} from '../../../providers/alert.service';
+import {AlertKind} from '../../../entities/alert';
 import {DatePipe} from '@angular/common';
 import {FormsModule} from '@angular/forms';
+import {NgbDropdownModule, NgbModal, NgbModalRef} from '@ng-bootstrap/ng-bootstrap';
+import type {Options} from '@popperjs/core';
 import {RouterLink} from '@angular/router';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {AdminUser, Role, SessionService, UserService} from '@shigde/core';
@@ -8,12 +12,13 @@ import {catchError, of, startWith, Subject, switchMap} from 'rxjs';
 
 @Component({
   selector: 'app-admin-users',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, NgbDropdownModule],
   templateUrl: './users.component.html'
 })
 export class UsersComponent {
   users: AdminUser[] = [];
   total = 0;
+  activeTotal: number | null = null;
   offset = 0;
   search = '';
   appliedSearch = '';
@@ -28,11 +33,24 @@ export class UsersComponent {
   streamingPolicyLoaded = false;
   readonly Role = Role;
   readonly pageSize = 50;
+  readonly menuPopperOptions = (options: Partial<Options>): Partial<Options> => ({
+    ...options,
+    strategy: 'fixed',
+    modifiers: [
+      ...(options.modifiers ?? []),
+      {name: 'preventOverflow', options: {rootBoundary: 'viewport', padding: 8, altAxis: true, tether: false}},
+    ],
+  });
+  private readonly alerts = inject(AlertService);
   private readonly service = inject(UserService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reload = new Subject<void>();
+  private readonly modal = inject(NgbModal);
+  private decisionModal?: NgbModalRef;
+  @ViewChild('decision', {static: true}) private decision!: TemplateRef<unknown>;
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.decisionModal?.close());
     inject(SessionService).getUser().pipe(takeUntilDestroyed()).subscribe(user => this.currentUuid = user?.uuid ?? '');
     this.service.getStreamingPolicy().pipe(takeUntilDestroyed(), catchError(() => of(null))).subscribe(policy => {
       this.streamingMode = policy?.mode ?? null;
@@ -51,7 +69,11 @@ export class UsersComponent {
       this.loading = false;
       this.users = page?.users ?? [];
       this.total = page?.total ?? 0;
-      if (!page) this.error = 'Accounts could not be loaded. Please try again.';
+      this.activeTotal = page?.active_total ?? null;
+      if (!page) {
+        this.error = 'Users could not be loaded. Please try again.';
+        void this.alerts.alert(AlertKind.DANGER, this.error);
+      }
     });
   }
 
@@ -67,6 +89,35 @@ export class UsersComponent {
     this.reload.next();
   }
 
+  ask(user: AdminUser, kind: 'active' | 'role'): void {
+    if (this.saving || this.decisionModal || user.uuid === this.currentUuid) return;
+    this.error = '';
+    this.message = '';
+    this.pending = kind === 'active' ? user : null;
+    this.pendingRole = kind === 'role' ? user : null;
+    const ref = this.modal.open(this.decision, {
+      centered: true, scrollable: true, backdrop: 'static',
+      beforeDismiss: () => !this.saving, windowClass: 'admin-modal', ariaLabelledBy: 'admin-decision-title',
+    });
+    this.decisionModal = ref;
+    const reset = () => {
+      if (this.decisionModal === ref) {
+        this.decisionModal = undefined;
+        this.pending = null;
+        this.pendingRole = null;
+      }
+    };
+    ref.result.then(reset, reset);
+  }
+
+  cancelDecision(): void {
+    if (this.saving) return;
+    this.decisionModal?.close();
+    this.decisionModal = undefined;
+    this.pending = null;
+    this.pendingRole = null;
+  }
+
   confirm(): void {
     const user = this.pending;
     if (!user || this.saving) return;
@@ -75,13 +126,17 @@ export class UsersComponent {
     this.message = '';
     this.service.setUserActive(user.uuid, !user.active).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: active => {
+        if (this.activeTotal !== null && active !== user.active) this.activeTotal += active ? 1 : -1;
         this.users = this.users.map(row => row.uuid === user.uuid ? {...row, active} : row);
-        this.message = `${user.name}: account ${active ? 'activated' : 'blocked'}.`;
+        this.message = `${user.name}: user ${active ? 'activated' : 'blocked'}.`;
         this.pending = null;
         this.saving = false;
+        this.cancelDecision();
+        void this.alerts.alert(AlertKind.SUCCESS, this.message);
       },
       error: () => {
-        this.error = 'Account status could not be changed. Please try again.';
+        this.error = 'User status could not be changed. Please try again.';
+        void this.alerts.alert(AlertKind.DANGER, this.error);
         this.saving = false;
       }
     });
@@ -89,6 +144,15 @@ export class UsersComponent {
 
   roleName(role: Role): string {
     return {0: 'Anonymous', 1: 'Admin', 2: 'User', 3: 'Guest', 4: 'Application', 5: 'Service', 6: 'Organisation'}[role] ?? 'Unknown';
+  }
+
+  streamingPermissionLabel(user: AdminUser): string {
+    if (!this.streamingPolicyLoaded) return 'Loading…';
+    if (!this.streamingMode) return 'Unavailable';
+    if (this.streamingMode === 'locked') return 'Server locked';
+    if (user.streaming_status === 'blocked') return 'Blocked';
+    if (this.streamingMode === 'open') return 'Allowed by default';
+    return user.streaming_status === 'requested' ? 'Requested' : user.streaming_status === 'allowed' ? 'Granted' : 'Not granted';
   }
 
   confirmRole(): void {
@@ -104,9 +168,12 @@ export class UsersComponent {
         this.message = `${user.name}: role changed to ${this.roleName(updatedRole)}.`;
         this.pendingRole = null;
         this.saving = false;
+        this.cancelDecision();
+        void this.alerts.alert(AlertKind.SUCCESS, this.message);
       },
       error: () => {
         this.error = 'Role could not be changed. Refresh the list and check your admin access.';
+        void this.alerts.alert(AlertKind.DANGER, this.error);
         this.saving = false;
       }
     });
@@ -129,9 +196,10 @@ export class UsersComponent {
           : status === 'blocked'
             ? `${user.name}: channel blocked from streaming.`
             : `${user.name}: individual streaming setting removed; server default applies.`;
+        void this.alerts.alert(AlertKind.SUCCESS, this.message);
         this.saving = false;
       },
-      error: () => { this.error = 'Channel streaming permission could not be changed.'; this.saving = false; }
+      error: () => { this.error = 'Channel streaming permission could not be changed.'; void this.alerts.alert(AlertKind.DANGER, this.error); this.saving = false; }
     });
   }
 }

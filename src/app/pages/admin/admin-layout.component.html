@@ -1,0 +1,13 @@
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <p class="admin-sidebar-title" id="admin-navigation-heading">Administration</p>
+    <nav class="admin-navigation" aria-labelledby="admin-navigation-heading">
+      <a routerLink="/admin/users" routerLinkActive="is-active" ariaCurrentWhenActive="page"><i class="bi bi-people" aria-hidden="true"></i>Users</a>
+      <a routerLink="/admin/federation" routerLinkActive="is-active" ariaCurrentWhenActive="page"><i class="bi bi-diagram-3" aria-hidden="true"></i>Federation</a>
+      <a routerLink="/admin/settings/streaming" routerLinkActive="is-active" ariaCurrentWhenActive="page"><i class="bi bi-gear" aria-hidden="true"></i>Server settings</a>
+      <a routerLink="/admin/monitoring" routerLinkActive="is-active" ariaCurrentWhenActive="page"><i class="bi bi-activity" aria-hidden="true"></i>Monitoring</a>
+    </nav>
+    <div class="admin-return"><a class="admin-back" routerLink="/dashboard">Back to Shig</a></div>
+  </aside>
+  <div class="admin-content"><router-outlet></router-outlet></div>
+</div>

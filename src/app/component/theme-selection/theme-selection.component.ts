@@ -1,15 +1,9 @@
-import {Component, OnInit} from '@angular/core';
+import {Component} from '@angular/core';
 import {Theme, ThemeService} from '../../providers/theme.service';
-import {NgClass, NgIf} from '@angular/common';
 
 @Component({
   selector: 'app-theme-selection',
-  imports: [
-    NgIf,
-    NgClass
-  ],
-  templateUrl: './theme-selection.component.html',
-  styleUrl: './theme-selection.component.scss'
+  templateUrl: './theme-selection.component.html'
 })
 export class ThemeSelectionComponent {
 

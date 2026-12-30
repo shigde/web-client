@@ -1,0 +1,20 @@
+// Shared heading style for the overview and administration pages.
+.page-heading {
+  margin-bottom: 1.5rem;
+  h1, h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin: 0 0 6px;
+    i { font-size: 1.25rem; }
+  }
+}
+.page-heading-description {
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: light-dark(#78838f, #929daa);
+  margin: 0;
+}
