@@ -1,95 +1,137 @@
 <div class="admin-page">
+  @if (!embedded) {
   <header class="admin-page-header">
-    <div class="page-heading"><h1><i class="bi bi-diagram-3" aria-hidden="true"></i>Federation</h1><p class="page-heading-description">Manage instance connections and review follow requests.</p></div>
+    <div class="page-heading"><h1><i class="bi bi-diagram-3" aria-hidden="true"></i>{{ showFollowers ? 'Followers' : 'Incoming requests' }}</h1>
+      <p class="page-heading-description">{{ showFollowers
+        ? 'Verified instances that follow this Shig instance.'
+        : 'Follow requests from verified remote instances.' }}</p></div>
     <button class="btn btn-outline-primary" type="button" [disabled]="saving || listRefreshing || detailRefreshing" (click)="refresh()">Refresh</button>
   </header>
+  }
 
-
-
-  <div class="admin-split" [class.admin-split--detail]="detailError || selectedId !== null">
-    <section class="admin-panel" aria-labelledby="follow-requests-heading">
-      <div class="admin-panel-header">
-        <h2 id="follow-requests-heading" class="admin-panel-title">Open Follow requests</h2>
-        @if (!listLoading && !listError) { <span class="admin-count">{{ total }} pending</span> }
-      </div>
-      @if (listError) { <div class="alert alert-danger m-3" role="alert">{{ listError }}</div> }
-      @if (listLoading) { <p class="admin-empty" role="status">Loading Follow requests…</p> }
-      @else if (!requests.length && !listError) {
-        <div class="admin-empty"><i class="bi bi-inbox" aria-hidden="true"></i><h3>No open Follow requests</h3><p>New requests appear here until an administrator accepts or rejects them.</p></div>
-      } @else if (requests.length) {
-        <div class="admin-table-scroll" tabindex="0" role="region" aria-label="Open Follow requests table">
-          <table class="admin-table">
-            <caption>Oldest requests first. Dates use your local timezone.</caption>
-            <thead><tr><th scope="col">Actor</th><th scope="col">Type</th><th scope="col">Received</th><th scope="col">Review</th></tr></thead>
-            <tbody>
-              @for (request of requests; track request.id) {
-                <tr [class.is-selected]="selectedId === request.id">
-                  <td class="admin-identity"><strong class="admin-wrap">{{ request.follower.preferred_username }}</strong><div class="small admin-wrap">{{ request.follower.domain }}</div><div class="small text-body-secondary admin-wrap">{{ request.follower.id }}</div></td>
-                  <td>{{ request.follower.actor_type }}</td>
-                  <td>{{ request.created_at | date:'medium' }}</td>
-                  <td>
-                    @if (saving) { <button type="button" class="btn btn-sm btn-outline-primary" disabled>Review</button> }
-                    @else { <a class="btn btn-sm btn-outline-primary" [routerLink]="['/admin/federation/follow-requests', request.id]" [attr.aria-label]="'Review Follow request from ' + request.follower.id">Review</a> }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+  @if (!showFollowers) {
+    <div class="admin-split" [class.admin-split--detail]="detailError || selectedId !== null">
+      <section class="admin-panel" aria-labelledby="follow-requests-heading">
+        <div class="admin-panel-header">
+          <h2 id="follow-requests-heading" class="admin-panel-title">Open Follow requests</h2>
+          @if (!listLoading && !listError) { <span class="admin-count">{{ total }} pending</span> }
         </div>
-        <nav class="admin-pagination" aria-label="Follow request pages">
-          <button type="button" class="btn btn-outline-secondary" [disabled]="offset === 0 || listRefreshing || saving" (click)="page(offset - limit)">Previous</button>
-          <span class="small text-body-secondary">{{ offset + 1 }}–{{ offset + requests.length }} of {{ total }}</span>
-          <button type="button" class="btn btn-outline-secondary" [disabled]="offset + limit >= total || listRefreshing || saving" (click)="page(offset + limit)">Next</button>
-        </nav>
+        @if (listError) { <div class="alert alert-danger m-3" role="alert">{{ listError }}</div> }
+        @if (listLoading) { <p class="admin-empty" role="status">Loading Follow requests…</p> }
+        @else if (!requests.length && !listError) {
+          <div class="admin-empty"><i class="bi bi-inbox" aria-hidden="true"></i><h3>No open Follow requests</h3><p>New requests appear here until an administrator accepts or rejects them.</p></div>
+        } @else if (requests.length) {
+          <div class="admin-table-scroll" tabindex="0" role="region" aria-label="Open Follow requests table">
+            <table class="admin-table">
+              <caption>Oldest requests first. Dates use your local timezone.</caption>
+              <thead><tr><th scope="col">Actor</th><th scope="col">Type</th><th scope="col">Received</th><th scope="col">Review</th></tr></thead>
+              <tbody>
+                @for (request of requests; track request.id) {
+                  <tr [class.is-selected]="selectedId === request.id">
+                    <td class="admin-identity"><strong class="admin-wrap">{{ request.follower.preferred_username }}</strong><div class="small admin-wrap">{{ request.follower.domain }}</div><div class="small text-body-secondary admin-wrap">{{ request.follower.id }}</div></td>
+                    <td>{{ request.follower.actor_type }}</td>
+                    <td>{{ request.created_at | date:'medium' }}</td>
+                    <td>
+                      @if (saving) { <button type="button" class="btn btn-sm btn-outline-primary" disabled>Review</button> }
+                      @else { <a class="btn btn-sm btn-outline-primary" [routerLink]="['/admin/federation/instance-follows/inbox', request.id]" [attr.aria-label]="'Review Follow request from ' + request.follower.id">Review</a> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <nav class="admin-pagination" aria-label="Follow request pages">
+            <button type="button" class="btn btn-outline-secondary" [disabled]="offset === 0 || listRefreshing || saving" (click)="page(offset - limit)">Previous</button>
+            <span class="small text-body-secondary">{{ offset + 1 }}–{{ offset + requests.length }} of {{ total }}</span>
+            <button type="button" class="btn btn-outline-secondary" [disabled]="offset + limit >= total || listRefreshing || saving" (click)="page(offset + limit)">Next</button>
+          </nav>
+        }
+      </section>
+      @if (detailError || selectedId !== null) {
+        <section class="admin-panel" aria-labelledby="follow-request-detail-heading">
+          <div class="admin-panel-header"><h2 id="follow-request-detail-heading" class="admin-panel-title">Follow request @if (selectedId) { #{{ selectedId }} }</h2></div>
+          <div class="admin-panel-body">
+            @if (detailError) { <div class="alert alert-danger" role="alert">{{ detailError }}</div> }
+            @if (detailLoading) { <p role="status">Loading request details…</p> }
+            @if (selected; as request) {
+              <dl class="admin-details">
+                <dt>Actor</dt><dd class="admin-wrap">{{ request.follower.preferred_username }}</dd>
+                <dt>Domain</dt><dd class="admin-wrap">{{ request.follower.domain }}</dd>
+                <dt>Actor URL</dt><dd class="admin-wrap">@if (actorLink(request.follower.id); as href) { <a [href]="href" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ request.follower.id }}</a> } @else { {{ request.follower.id }} }</dd>
+                <dt>Actor type</dt><dd>{{ request.follower.actor_type }}</dd>
+                <dt>Requested target</dt><dd class="admin-wrap">{{ request.target_actor_id }}</dd>
+                <dt>Received</dt><dd>{{ request.created_at | date:'medium' }}</dd>
+                <dt>Decision</dt><dd><span class="admin-status" [class.admin-status--pending]="request.status === 'pending'" [class.admin-status--success]="request.status === 'accepted'" [class.admin-status--neutral]="request.status === 'rejected'">{{ request.status === 'pending' ? 'Pending' : request.status === 'accepted' ? 'Accepted' : 'Rejected' }}</span></dd>
+                @if (request.decided_at) { <dt>Decided</dt><dd>{{ request.decided_at | date:'medium' }}</dd> }
+              </dl>
+              @if (request.status === 'pending' && !detailError) {
+                @if (confirmation; as action) {
+                  <div class="alert alert-warning" role="region" aria-label="Confirm Follow decision">
+                    <p><strong>{{ action === 'accept' ? 'Accept' : 'Reject' }} this request?</strong></p>
+                    <p class="admin-wrap">{{ request.follower.id }}</p>
+                    <p>{{ action === 'accept' ? 'This actor will become a follower of this instance.' : 'This request will be rejected.' }} A signed response will be queued.</p>
+                    <div class="admin-actions"><button type="button" class="btn" [class.btn-success]="action === 'accept'" [class.btn-danger]="action === 'reject'" [disabled]="saving" (click)="confirm()">{{ saving ? 'Saving…' : action === 'accept' ? 'Confirm acceptance' : 'Confirm rejection' }}</button>
+                    <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="confirmation = null">Cancel</button></div>
+                  </div>
+                } @else {
+                  <div class="admin-actions"><button type="button" class="btn btn-success" [disabled]="saving" (click)="ask('accept')">Accept request</button><button type="button" class="btn btn-outline-danger" [disabled]="saving" (click)="ask('reject')">Reject request</button></div>
+                }
+              }
+              @if (request.delivery; as delivery) {
+                <div class="admin-section"><h3 class="admin-panel-title">Response delivery</h3>
+                <p class="mt-3 mb-2" role="status"><strong>{{ delivery.status === 'pending' ? 'Queued for delivery' : delivery.status === 'sending' ? 'Sending' : delivery.status === 'delivered' ? 'Delivered' : 'Delivery failed' }}</strong></p>
+                @if (delivery.status === 'failed') { <p class="text-danger">The decision is saved, but the response could not be delivered.</p> }
+                @else if (delivery.status === 'pending' || delivery.status === 'sending') { <p class="small text-body-secondary">The decision is saved. Delivery updates automatically while this view is open.</p> }
+                <dl class="admin-details">
+                  <dt>Attempts</dt><dd>{{ delivery.attempts }}</dd>
+                  <dt>Last HTTP status</dt><dd>{{ delivery.last_http_status ?? 'No response yet' }}</dd>
+                  @if (delivery.status === 'pending' && delivery.next_attempt_at) { <dt>Next attempt</dt><dd>{{ delivery.next_attempt_at | date:'medium' }}</dd> }
+                  @if (delivery.completed_at) { <dt>Completed</dt><dd>{{ delivery.completed_at | date:'medium' }}</dd> }
+                  <dt>Response activity</dt><dd class="admin-wrap">{{ delivery.activity_id }}</dd>
+                </dl></div>
+              } @else if (request.status !== 'pending') { <p class="text-body-secondary mt-3">No response delivery has been recorded for this request.</p> }
+              <details class="admin-disclosure"><summary class="small">Activity details</summary><p class="small admin-wrap mt-2 mb-0">{{ request.activity_id }}</p></details>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  } @else {
+    <section class="admin-panel" aria-labelledby="followers-heading" [attr.aria-busy]="followersLoading">
+      <div class="admin-panel-header">
+        <h2 id="followers-heading" class="admin-panel-title">Confirmed followers</h2>
+        @if (followers; as page) { <span class="admin-count">{{ page.total }}</span> }
+      </div>
+      @if (followersError) { <div class="alert alert-danger m-3" role="alert">{{ followersError }}</div> }
+      @if (followersLoading && !followers) { <p class="admin-empty" role="status">Loading followers…</p> }
+      @if (followers; as page) {
+        @if (page.followers.length) {
+          <div class="admin-table-scroll" tabindex="0" role="region" aria-label="Followers table">
+            <table class="admin-table">
+              <thead><tr><th scope="col">Actor</th><th scope="col">Domain</th><th scope="col">Actor type</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                @for (follower of page.followers; track follower.id) {
+                  <tr>
+                    <th scope="row" class="admin-wrap">{{ follower.preferred_username || follower.domain }}</th>
+                    <td class="admin-wrap">{{ follower.domain }}</td>
+                    <td>{{ follower.actor_type }}</td>
+                    <td><span class="admin-status admin-status--success">Accepted</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (page.total > page.limit) {
+            <nav class="admin-pagination" aria-label="Follower pages">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="page.offset === 0 || followersLoading" (click)="pageFollowers(page.offset - page.limit)">Previous</button>
+              <span class="small text-body-secondary">{{ page.offset + 1 }}–{{ page.offset + page.followers.length }} of {{ page.total }}</span>
+              <button type="button" class="btn btn-outline-secondary" [disabled]="page.offset + page.limit >= page.total || followersLoading" (click)="pageFollowers(page.offset + page.limit)">Next</button>
+            </nav>
+          }
+        } @else {
+          <div class="admin-empty"><i class="bi bi-diagram-3" aria-hidden="true"></i><h3>No followers yet</h3></div>
+        }
       }
     </section>
-    @if (detailError || selectedId !== null) {
-      <section class="admin-panel" aria-labelledby="follow-request-detail-heading">
-        <div class="admin-panel-header"><h2 id="follow-request-detail-heading" class="admin-panel-title">Follow request @if (selectedId) { #{{ selectedId }} }</h2></div>
-        <div class="admin-panel-body">
-          @if (detailError) { <div class="alert alert-danger" role="alert">{{ detailError }}</div> }
-          @if (detailLoading) { <p role="status">Loading request details…</p> }
-          @if (selected; as request) {
-            <dl class="admin-details">
-              <dt>Actor</dt><dd class="admin-wrap">{{ request.follower.preferred_username }}</dd>
-              <dt>Domain</dt><dd class="admin-wrap">{{ request.follower.domain }}</dd>
-              <dt>Actor URL</dt><dd class="admin-wrap">@if (actorLink(request.follower.id); as href) { <a [href]="href" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ request.follower.id }}</a> } @else { {{ request.follower.id }} }</dd>
-              <dt>Actor type</dt><dd>{{ request.follower.actor_type }}</dd>
-              <dt>Requested target</dt><dd class="admin-wrap">{{ request.target_actor_id }}</dd>
-              <dt>Received</dt><dd>{{ request.created_at | date:'medium' }}</dd>
-              <dt>Decision</dt><dd><span class="admin-status" [class.admin-status--pending]="request.status === 'pending'" [class.admin-status--success]="request.status === 'accepted'" [class.admin-status--neutral]="request.status === 'rejected'">{{ request.status === 'pending' ? 'Pending' : request.status === 'accepted' ? 'Accepted' : 'Rejected' }}</span></dd>
-              @if (request.decided_at) { <dt>Decided</dt><dd>{{ request.decided_at | date:'medium' }}</dd> }
-            </dl>
-            @if (request.status === 'pending' && !detailError) {
-              @if (confirmation; as action) {
-                <div class="alert alert-warning" role="region" aria-label="Confirm Follow decision">
-                  <p><strong>{{ action === 'accept' ? 'Accept' : 'Reject' }} this request?</strong></p>
-                  <p class="admin-wrap">{{ request.follower.id }}</p>
-                  <p>{{ action === 'accept' ? 'This actor will become a follower of this instance.' : 'This request will be rejected.' }} A signed response will be queued.</p>
-                  <div class="admin-actions"><button type="button" class="btn" [class.btn-success]="action === 'accept'" [class.btn-danger]="action === 'reject'" [disabled]="saving" (click)="confirm()">{{ saving ? 'Saving…' : action === 'accept' ? 'Confirm acceptance' : 'Confirm rejection' }}</button>
-                  <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="confirmation = null">Cancel</button></div>
-                </div>
-              } @else {
-                <div class="admin-actions"><button type="button" class="btn btn-success" [disabled]="saving" (click)="ask('accept')">Accept request</button><button type="button" class="btn btn-outline-danger" [disabled]="saving" (click)="ask('reject')">Reject request</button></div>
-              }
-            }
-            @if (request.delivery; as delivery) {
-              <div class="admin-section"><h3 class="admin-panel-title">Response delivery</h3>
-              <p class="mt-3 mb-2" role="status"><strong>{{ delivery.status === 'pending' ? 'Queued for delivery' : delivery.status === 'sending' ? 'Sending' : delivery.status === 'delivered' ? 'Delivered' : 'Delivery failed' }}</strong></p>
-              @if (delivery.status === 'failed') { <p class="text-danger">The decision is saved, but the response could not be delivered.</p> }
-              @else if (delivery.status === 'pending' || delivery.status === 'sending') { <p class="small text-body-secondary">The decision is saved. Delivery updates automatically while this view is open.</p> }
-              <dl class="admin-details">
-                <dt>Attempts</dt><dd>{{ delivery.attempts }}</dd>
-                <dt>Last HTTP status</dt><dd>{{ delivery.last_http_status ?? 'No response yet' }}</dd>
-                @if (delivery.status === 'pending' && delivery.next_attempt_at) { <dt>Next attempt</dt><dd>{{ delivery.next_attempt_at | date:'medium' }}</dd> }
-                @if (delivery.completed_at) { <dt>Completed</dt><dd>{{ delivery.completed_at | date:'medium' }}</dd> }
-                <dt>Response activity</dt><dd class="admin-wrap">{{ delivery.activity_id }}</dd>
-              </dl></div>
-            } @else if (request.status !== 'pending') { <p class="text-body-secondary mt-3">No response delivery has been recorded for this request.</p> }
-            <details class="admin-disclosure"><summary class="small">Activity details</summary><p class="small admin-wrap mt-2 mb-0">{{ request.activity_id }}</p></details>
-          }
-        </div>
-      </section>
-    }
-  </div>
+  }
 </div>

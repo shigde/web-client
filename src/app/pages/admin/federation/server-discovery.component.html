@@ -1,0 +1,198 @@
+<div class="admin-page admin-panel-stack">
+  @if (!embedded) {
+    <header class="admin-page-header">
+      <div class="page-heading"><h1>Find an instance</h1></div>
+    </header>
+  }
+  @if (view !== 'outgoing') {
+    <section class="admin-panel" aria-labelledby="server-search-heading" [attr.aria-busy]="serverSearchLoading">
+      <div class="admin-panel-header">
+        <div>
+          <h2 id="server-search-heading" class="admin-panel-title">Find an instance</h2>
+          <p class="admin-panel-description">Enter a server domain or an instance handle.</p>
+        </div>
+      </div>
+      <div class="admin-panel-body">
+        <form class="d-flex flex-wrap align-items-end gap-2" (submit)="$event.preventDefault(); searchServer(domain.value)">
+          <div class="flex-grow-1">
+            <label for="federation-server-domain" class="form-label">Domain or handle</label>
+            <input #domain id="federation-server-domain" class="form-control" type="text" inputmode="email"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="510"
+                   placeholder="example.org or user@example.org" required [readOnly]="serverSearchLoading">
+          </div>
+          <button type="submit" class="btn btn-outline-primary" [disabled]="serverSearchLoading || followBusy">Search</button>
+        </form>
+        @if (serverSearchLoading) { <p class="mt-3 mb-0" role="status">Searching…</p> }
+        @if (serverSearchError) { <div class="alert alert-danger mt-3 mb-0" role="alert">{{ serverSearchError }}</div> }
+        @if (foundServer; as server) {
+          <dl class="admin-details mt-3 mb-0" aria-label="Federation search result" aria-live="polite">
+            <dt>Server name</dt><dd class="admin-wrap">{{ server.name }}</dd>
+            @if (server.handle) { <dt>Handle</dt><dd class="admin-wrap">{{ server.handle }}</dd> }
+            <dt>Domain</dt><dd class="admin-wrap">{{ server.domain }}</dd>
+            @if (server.actor_id) {
+              <dt>ActivityPub actor</dt><dd class="admin-wrap">{{ server.actor_id }}</dd>
+            }
+          </dl>
+          @if (server.actor_id) {
+            @let follow = currentFollow(server.domain);
+            <div class="admin-actions mt-3">
+              @if (isBlocked(server.domain)) {
+                <span class="admin-status" role="status">Blocked</span>
+              } @else if (follow && follow.status !== 'delivery_failed') {
+                <span class="admin-status" [class.admin-status--success]="follow.status === 'accepted'"
+                      [class.admin-status--pending]="follow.status === 'pending'" role="status">{{ followStatus[follow.status] }}</span>
+              } @else {
+                <button type="button" class="btn btn-outline-primary" [disabled]="followBusy" (click)="followServer(server)">
+                  {{ followBusy ? 'Queuing…' : follow?.status === 'delivery_failed' ? 'Retry follow' : 'Follow' }}
+                </button>
+              }
+            </div>
+            @if (follow?.status === 'pending') {
+              <a class="d-inline-block mt-2" routerLink="/admin/federation/instance-follows/outbox">View outgoing requests</a>
+            }
+            @if (followError) { <div class="alert alert-danger mt-3 mb-0" role="alert">{{ followError }}</div> }
+          } @else {
+            <p class="text-body-secondary mt-3 mb-0">No verified instance actor was found for this server.</p>
+          }
+        }
+      </div>
+    </section>
+  } @else {
+    <section class="admin-panel" aria-labelledby="following-heading" [attr.aria-busy]="followingLoading">
+      <div class="admin-panel-header"><h2 id="following-heading" class="admin-panel-title">Requests sent</h2></div>
+      @if (followingError) { <div class="alert alert-danger m-3" role="alert">{{ followingError }}</div> }
+      @if (followingLoading && !following) { <p class="admin-empty" role="status">Loading…</p> }
+      @if (following; as page) {
+        @if (page.following.length) {
+          <div class="admin-table-scroll" tabindex="0" role="region" aria-label="Outgoing follow requests">
+            <table class="admin-table">
+              <thead><tr><th scope="col">Server name</th><th scope="col">Domain</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                @for (server of page.following; track server.domain) {
+                  <tr>
+                    <th scope="row" class="admin-wrap">{{ server.name }}</th>
+                    <td class="admin-wrap">{{ server.domain }}</td>
+                    <td><span class="admin-status" [class.admin-status--success]="server.status === 'accepted'"
+                              [class.admin-status--pending]="server.status === 'pending'">{{ followStatus[server.status] }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (page.offset > 0 || page.next_offset !== null) {
+            <nav class="admin-pagination" aria-label="Following pages">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="page.offset === 0 || followingLoading" (click)="pageFollowing(page.offset - 50)">Previous</button>
+              <span class="small text-body-secondary">{{ page.offset + 1 }}–{{ page.offset + page.following.length }}</span>
+              <button type="button" class="btn btn-outline-secondary" [disabled]="page.next_offset === null || followingLoading" (click)="pageFollowing(page.next_offset ?? 0)">Next</button>
+            </nav>
+          }
+        } @else {
+          <div class="admin-empty"><i class="bi bi-diagram-3" aria-hidden="true"></i><h3>No outgoing requests</h3></div>
+        }
+      }
+    </section>
+  }
+  @if (view === 'instances') {
+    <section class="admin-panel admin-panel--adaptive" aria-labelledby="instance-relationships" [attr.aria-busy]="relationshipsLoading">
+      <div class="admin-panel-header">
+        <div>
+          <h2 id="instance-relationships" class="admin-panel-title">Instances</h2>
+          <p class="admin-panel-description">Confirmed follows and blocked instances.</p>
+        </div>
+      </div>
+      @if (relationshipActionError) { <div class="alert alert-danger m-3" role="alert">{{ relationshipActionError }}</div> }
+      @if (relationshipsError) { <div class="alert alert-danger m-3" role="alert">{{ relationshipsError }}</div> }
+      @if (relationshipsLoading && !relationships) { <p class="admin-empty" role="status">Loading instances…</p> }
+      @if (relationships; as page) {
+        <div class="admin-table-container">
+          <table class="admin-table admin-table--responsive" role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col">Instance</th><th scope="col">Relationship</th><th scope="col" class="admin-federation-actions">Actions</th></tr></thead>
+            <tbody role="rowgroup">
+              @for (instance of page.instances; track instance.domain) {
+                <tr role="row">
+                  <td role="cell" data-label="Instance" class="admin-identity admin-table-primary">
+                    <strong class="admin-wrap">{{ instance.name }}</strong>
+                    <div class="small text-body-secondary admin-wrap">{{ instance.domain }}</div>
+                  </td>
+                  <td role="cell" data-label="Relationship">
+                    @if (instance.blocked) {
+                      <span class="admin-status">Blocked</span>
+                    } @else {
+                    <span class="admin-federation-relationship">
+                      <span class="admin-federation-directions" aria-hidden="true">
+                        <i class="bi bi-arrow-right" [class.is-inactive]="!instance.follower"></i>
+                        <i class="bi bi-arrow-left" [class.is-inactive]="!instance.following"></i>
+                      </span>
+                      {{ instance.follower && instance.following ? 'Mutual follow' : instance.follower ? 'Follower' : 'Following' }}
+                    </span>
+                    }
+                  </td>
+                  <td role="cell" data-label="Actions" class="admin-table-actions admin-federation-actions">
+                    <div ngbDropdown container="body" [placement]="['bottom-end', 'top-end']" [popperOptions]="menuPopperOptions" class="admin-action-dropdown">
+                      <button type="button" class="btn btn-sm btn-outline-secondary admin-menu-toggle" ngbDropdownToggle
+                              [disabled]="relationshipActionBusy" [attr.aria-label]="'Actions for ' + instance.name">Actions<i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                      <div ngbDropdownMenu class="admin-popup-actions">
+                        <div class="admin-popup-header"><p class="admin-popup-user">{{ instance.name }}</p></div>
+                        <button type="button" ngbDropdownItem (click)="lookUpInstance(instance.domain)">
+                          <i class="bi bi-search" aria-hidden="true"></i> Look up instance
+                        </button>
+                        @if (instance.blocked) {
+                          <button type="button" ngbDropdownItem (click)="askRelationshipAction(instance, 'unblock')">
+                            <i class="bi bi-unlock" aria-hidden="true"></i> Unblock
+                          </button>
+                        } @else {
+                          @if (instance.following) {
+                            <button type="button" ngbDropdownItem (click)="askRelationshipAction(instance, 'unfollow')">
+                              <i class="bi bi-person-dash" aria-hidden="true"></i> Unfollow
+                            </button>
+                          }
+                          <button type="button" ngbDropdownItem class="text-danger" (click)="askRelationshipAction(instance, 'block')">
+                            <i class="bi bi-ban" aria-hidden="true"></i> Block
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr role="row"><td role="cell" colspan="3" class="admin-table-empty">No confirmed instance follows yet.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (page.offset > 0 || page.next_offset !== null) {
+          <nav class="admin-pagination" aria-label="Instance pages">
+            <button type="button" class="btn btn-outline-secondary" [disabled]="page.offset === 0 || relationshipsLoading" (click)="pageRelationships(page.offset - 50)">Previous</button>
+            <span class="small text-body-secondary">Page {{ page.offset / 50 + 1 }}</span>
+            <button type="button" class="btn btn-outline-secondary" [disabled]="page.next_offset === null || relationshipsLoading" (click)="pageRelationships(page.next_offset ?? 0)">Next</button>
+          </nav>
+        }
+      }
+    </section>
+  }
+</div>
+
+<ng-template #relationshipDecision let-modal>
+  @if (pendingRelationshipAction; as pending) {
+    <div class="modal-header">
+      <h2 id="instance-action-heading" class="modal-title fs-5">
+        {{ pending.action === 'block' ? 'Block' : pending.action === 'unblock' ? 'Unblock' : 'Unfollow' }} {{ pending.instance.name }}?
+      </h2>
+      <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+    </div>
+    <div class="modal-body">
+      @switch (pending.action) {
+        @case ('block') { Blocking removes existing follows in both directions and prevents new follow requests. }
+        @case ('unblock') { This instance can send follow requests again. }
+        @default { Shig will stop following this instance. }
+      }
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss()">Cancel</button>
+      <button type="button" class="btn" [class.btn-danger]="pending.action === 'block'"
+              [class.btn-primary]="pending.action !== 'block'" (click)="modal.close()">
+        {{ pending.action === 'block' ? 'Block' : pending.action === 'unblock' ? 'Unblock' : 'Unfollow' }}
+      </button>
+    </div>
+  }
+</ng-template>

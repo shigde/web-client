@@ -1,0 +1,23 @@
+<header class="admin-page-header admin-federation-heading">
+  <div class="page-heading">
+    <h1><i class="bi bi-diagram-3" aria-hidden="true"></i>Instance follows</h1>
+    <p class="page-heading-description">Find instances and manage federation follows.</p>
+  </div>
+</header>
+@let state = counts | async;
+<nav class="admin-federation-tabs" aria-label="Instance follows">
+  <a routerLink="instances" routerLinkActive="is-active" ariaCurrentWhenActive="page">Instances</a>
+  <a routerLink="inbox" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+    <i class="bi bi-arrow-down" aria-hidden="true"></i> Inbox
+    @if (!state?.error && state?.data?.inbox; as count) {
+      <span class="admin-count" [attr.aria-label]="count + ' awaiting our decision'">{{ count }}</span>
+    }
+  </a>
+  <a routerLink="outbox" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+    <i class="bi bi-arrow-up" aria-hidden="true"></i> Outbox
+    @if (!state?.error && state?.data?.outbox; as count) {
+      <span class="admin-count" [attr.aria-label]="count + ' awaiting a response'">{{ count }}</span>
+    }
+  </a>
+</nav>
+<router-outlet></router-outlet>

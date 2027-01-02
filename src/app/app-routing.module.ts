@@ -1,6 +1,8 @@
+import {InstanceFollowsComponent} from './pages/admin/federation/instance-follows.component';
 import {MessagesComponent} from './pages/messages/messages.component';
 import {UsersComponent as AdminUsersComponent} from './pages/admin/users/users.component';
 import {FederationComponent} from './pages/admin/federation/federation.component';
+import {ServerDiscoveryComponent} from './pages/admin/federation/server-discovery.component';
 import {AdminLayoutComponent} from './pages/admin/admin-layout.component';
 import {StreamingSettingsComponent as AdminStreamingSettingsComponent} from './pages/admin/settings/streaming-settings.component';
 import {NgModule} from '@angular/core';
@@ -33,8 +35,20 @@ const routes: Routes = [
       {path: '', redirectTo: 'users', pathMatch: 'full'},
       {path: 'dashboard', redirectTo: 'monitoring', pathMatch: 'full'},
       {path: 'users', component: AdminUsersComponent, canActivate: [AdminAccessGuard]},
-      {path: 'federation', component: FederationComponent, canActivate: [AdminAccessGuard]},
-      {path: 'federation/follow-requests/:id', component: FederationComponent, canActivate: [AdminAccessGuard]},
+      {path: 'federation', redirectTo: 'federation/instance-follows', pathMatch: 'full'},
+      {path: 'federation/instance-follows', component: InstanceFollowsComponent, children: [
+        {path: '', redirectTo: 'instances', pathMatch: 'full'},
+        {path: 'instances', component: ServerDiscoveryComponent, data: {federationView: 'instances'}},
+        {path: 'inbox', component: FederationComponent, data: {embedded: true}},
+        {path: 'inbox/:id', component: FederationComponent, data: {embedded: true}},
+        {path: 'outbox', component: ServerDiscoveryComponent, data: {federationView: 'outgoing', embedded: true}},
+      ]},
+      {path: 'federation/server-discovery', redirectTo: 'federation/instance-follows/instances'},
+      {path: 'federation/following', redirectTo: 'federation/instance-follows/instances'},
+      {path: 'federation/followers', redirectTo: 'federation/instance-follows/instances'},
+      {path: 'federation/follow-requests/:id', redirectTo: 'federation/instance-follows/inbox/:id'},
+      {path: 'federation/follow-requests', redirectTo: 'federation/instance-follows/inbox'},
+      {path: 'federation/outgoing-requests', redirectTo: 'federation/instance-follows/outbox'},
       {path: 'settings/streaming', component: AdminStreamingSettingsComponent, canActivate: [AdminAccessGuard]},
       {path: 'monitoring', component: AdminDashboardComponent, canActivate: [AdminAccessGuard]},
     ],

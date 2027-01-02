@@ -1,0 +1,101 @@
+.inbox-panel-heading {
+  position: relative;
+  margin-bottom: 0;
+}
+
+.notification-inbox {
+  position: absolute;
+  z-index: 1050;
+  inset-block-start: calc(100% + 1rem);
+  inset-inline-end: -4rem;
+  inline-size: min(28rem, calc(100vw - 2rem));
+  max-block-size: min(70dvh, 40rem);
+  margin: 0;
+  overflow: auto;
+  box-shadow: var(--bs-box-shadow);
+
+  .editor-panel-header, .editor-panel-body { padding: 1rem; }
+  .inbox-panel-heading {
+    padding-inline-end: 3.25rem;
+    background: var(--bs-body-bg);
+  }
+  .inbox-panel-close {
+    position: absolute;
+    inset-block-start: 1rem;
+    inset-inline-end: 1rem;
+  }
+}
+
+.inbox-toolbar, .inbox-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.inbox-count, .inbox-item-time, .inbox-feedback:not(.alert) {
+  color: var(--bs-secondary-color);
+  font-size: .875rem;
+}
+
+.inbox-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.inbox-toolbar .inbox-actions { margin-inline-start: auto; }
+.inbox-items { list-style: none; padding: 0; margin: .75rem 0 0; }
+
+.inbox-item {
+  padding-block: 1rem;
+  border-top: 1px solid var(--bs-border-color);
+
+  &:last-child { padding-bottom: 0; }
+}
+
+.inbox-item-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+}
+
+.inbox-item-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .35rem .5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inbox-item-time { white-space: nowrap; }
+
+.inbox-item-body {
+  margin: .375rem 0 .75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.inbox-feedback { margin: 1rem 0 0; }
+
+.inbox-pagination {
+  border-top: 1px solid var(--bs-border-color);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+
+@media (max-width: 575.98px) {
+  .inbox-panel .editor-panel-header, .inbox-panel .editor-panel-body { padding: 1rem; }
+  .inbox-panel.notification-inbox .inbox-panel-heading { padding-inline-end: 3.25rem; }
+
+  .notification-inbox {
+    position: fixed;
+    inset-block-start: 5rem;
+    inset-inline-end: 1rem;
+  }
+}

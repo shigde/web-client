@@ -5,8 +5,8 @@ import {DatePipe} from '@angular/common';
 import {HttpErrorResponse} from '@angular/common/http';
 import {ActivatedRoute, RouterLink} from '@angular/router';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {FederationService, FollowRequest} from '@shigde/core';
-import {BehaviorSubject, combineLatest, distinctUntilChanged, EMPTY, map, startWith, Subject, switchMap} from 'rxjs';
+import {FederationService, FollowerPage, FollowRequest} from '@shigde/core';
+import {BehaviorSubject, catchError, combineLatest, distinctUntilChanged, EMPTY, map, startWith, Subject, switchMap} from 'rxjs';
 
 type Decision = 'accept' | 'reject';
 
@@ -16,6 +16,9 @@ type Decision = 'accept' | 'reject';
   templateUrl: './federation.component.html',
 })
 export class FederationComponent {
+  private readonly route = inject(ActivatedRoute);
+  readonly embedded = this.route.snapshot?.data['embedded'] === true;
+  readonly showFollowers = this.route.snapshot?.data['federationView'] === 'followers';
   requests: FollowRequest[] = [];
   total = 0;
   offset = 0;
@@ -32,14 +35,34 @@ export class FederationComponent {
   saving = false;
   actionError = '';
   message = '';
+  followers: FollowerPage | null = null;
+  followersLoading = true;
+  followersError = '';
   private readonly alerts = inject(AlertService);
   private readonly service = inject(FederationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reloadList = new Subject<number>();
+  private readonly reloadFollowers = new Subject<number>();
   private readonly reloadDetail = new Subject<void>();
   private readonly pauseDetail = new BehaviorSubject(false);
 
   constructor() {
+    if (this.showFollowers) {
+      this.reloadFollowers.pipe(startWith(0), switchMap(offset => {
+        this.followersLoading = true;
+        this.followersError = '';
+        return this.service.getFollowers(offset).pipe(catchError(error => {
+          this.followers = null;
+          this.followersLoading = false;
+          this.followersError = this.errorMessage(error, 'Followers could not be loaded.');
+          return EMPTY;
+        }));
+      }), takeUntilDestroyed()).subscribe(page => {
+        this.followers = page;
+        this.followersLoading = false;
+      });
+      return;
+    }
     this.reloadList.pipe(startWith(0), switchMap(offset => {
       this.offset = offset;
       return this.service.watchPendingFollowRequests(offset);
@@ -54,7 +77,7 @@ export class FederationComponent {
         this.reloadList.next(this.total ? Math.floor((this.total - 1) / this.limit) * this.limit : 0);
       }
     });
-    const id = inject(ActivatedRoute).paramMap.pipe(map(params => params.get('id')), distinctUntilChanged());
+    const id = this.route.paramMap.pipe(map(params => params.get('id')), distinctUntilChanged());
     combineLatest([id, this.reloadDetail.pipe(startWith(undefined)), this.pauseDetail]).pipe(
       switchMap(([raw, , paused]) => {
         const parsed = raw && /^[1-9]\d*$/.test(raw) ? Number(raw) : null;
@@ -84,8 +107,16 @@ export class FederationComponent {
 
   refresh(): void {
     if (this.saving) return;
+    if (this.showFollowers) {
+      this.reloadFollowers.next(this.followers?.offset ?? 0);
+      return;
+    }
     this.reloadList.next(this.offset);
     this.reloadDetail.next();
+  }
+
+  pageFollowers(offset: number): void {
+    if (!this.followersLoading && offset >= 0) this.reloadFollowers.next(offset);
   }
 
   page(offset: number): void {

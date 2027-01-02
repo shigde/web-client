@@ -33,7 +33,8 @@ describe('Admin Federation', () => {
     params = new BehaviorSubject(convertToParamMap({id: '42'}));
     list = new BehaviorSubject(state({requests: [pending], total: 1, offset: 0, limit: 50}));
     detail = new BehaviorSubject(state(pending));
-    service = jasmine.createSpyObj('FederationService', ['watchPendingFollowRequests', 'watchFollowRequest', 'acceptFollowRequest', 'rejectFollowRequest']);
+    service = jasmine.createSpyObj('FederationService', ['getFollowers', 'watchPendingFollowRequests', 'watchFollowRequest', 'acceptFollowRequest', 'rejectFollowRequest']);
+    service.getFollowers.and.returnValue(of({followers: [], total: 0, offset: 0, limit: 50}));
     service.watchPendingFollowRequests.and.returnValue(list);
     service.watchFollowRequest.and.returnValue(detail);
     service.acceptFollowRequest.and.returnValue(of(decided()));
@@ -46,6 +47,7 @@ describe('Admin Federation', () => {
   });
 
   it('loads the pending page and restores selected request details from the URL', () => {
+    expect(service.getFollowers).not.toHaveBeenCalled();
     expect(service.watchPendingFollowRequests).toHaveBeenCalledWith(0);
     expect(service.watchFollowRequest).toHaveBeenCalledWith(42);
     expect(component.requests[0].follower.id).toBe('https://remote.example/actor');
